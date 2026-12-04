@@ -34,12 +34,29 @@ Analysis Engineer, spec §4 roles 1+3 merged).
 ## 3. Not done (rest later — do not count as missing)
 
 - `01_eda.ipynb` content (class/missing/dupe/lesion/image-size/sample-images +
-  findings→decisions list). Blocked on `data/raw/` download; audit command is ready.
-- Real-data baseline numbers (needs Colab + `data/download.py`; CPU, no GPU).
+  findings→decisions list). Audit command is ready; numbers below confirm the split.
 - Model A training curves + vs-baseline comparison (`02_results.ipynb`).
 - Models B/C, GradientTape step (Marwan); LR/batch/optimizer + 4 ablations
   (Amr/Ghada); full test eval + error analysis + `predict.py` + demo merge
   (Youssef); results table, `report/`, tag `v1.0`.
+
+## 3b. Measured: validation baselines (Colab 2026-12-04, seed 42)
+
+Split reproduced locally from the official metadata: train 7011 / val 1502 /
+test 1502 (`akiec 229/49/49, bcc 360/77/77, bkl 769/165/165, df 81/17/17,
+mel 779/167/167, nv 4693/1006/1006, vasc 100/21/21`). Probs in
+`experiments/*_baseline_val.npy` (1502×7). Test split untouched.
+
+| Baseline (val) | Accuracy | Macro-F1 | Mel recall | Notes |
+|---|---:|---:|---:|---|
+| majority (always `nv`) | 0.6698 | 0.1146 | 0.000 | High accuracy lies: 67% by ignoring 6 classes |
+| logreg (sklearn, 64px) | 0.6372 | 0.3187 | 0.246 | Accuracy *drops* vs majority, macro-F1 ~3× — why macro-F1 is primary |
+| mlp (sklearn 128-u, 64px) | 0.7057 | 0.3913 | 0.180 | Beats both overall, but mel recall < logreg — cost-of-error trade-off for the report |
+
+Per-class F1 (val): logreg `nv 0.810, bcc 0.374, vasc 0.378, bkl 0.287,
+mel 0.246, akiec 0.135, df 0.000`; mlp `nv 0.848, bcc 0.434, vasc 0.424,
+bkl 0.366, akiec 0.273, mel 0.251, df 0.143`. `df` (17 val samples) is the
+floor — expected failure case for error analysis.
 
 ## 4. How to run (Colab CPU is enough for baselines)
 
@@ -82,8 +99,7 @@ python -m src.train --config configs/base.yaml --set model.name=custom_cnn
 
 ## 6. Next steps
 
-1. Download data on Colab, run the three commands in §4, paste accuracy/macro-F1
-   into the M2 results table.
+1. ~~Run baselines on Colab~~ DONE (§3b) — copy §3b into the M2 results table.
 2. Fill `01_eda.ipynb` from the audit output + sample images; end with
    findings→decisions.
 3. Train `custom_cnn` (Model A) on GPU, compare vs baselines in `02_results.ipynb`.
