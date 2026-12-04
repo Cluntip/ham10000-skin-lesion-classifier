@@ -17,7 +17,8 @@ Two ways to use it:
       python -m src.evaluate --config configs/base.yaml --baseline majority            # trivial baseline, validation split
       python -m src.evaluate --config configs/base.yaml --probs experiments/logreg_val.npy  # any saved probabilities
       python -m src.evaluate --config configs/base.yaml --model path/to/model.keras        # a saved Keras model
-      python -m src.evaluate --config configs/base.yaml --summary                          # comparison table only
+      python -m src.evaluate --config configs/base.yaml --model models/custom_cnn.keras    # Model A (likewise B, C)
+      python -m src.evaluate --config configs/base.yaml --summary                          # comparison table and figures only
       python -m src.evaluate --config configs/final.yaml --split test                      # final model, test split (once)
 
 The **validation** split is the default. The test split must be asked for
@@ -441,9 +442,12 @@ def evaluate_predictions(
     """Evaluate one model's predictions and write every artefact to ``out_dir``.
 
     Writes ``metrics.json``, ``confusion_matrix.png``, ``roc_curves.png``,
-    ``top_confusions.csv``, ``worst_errors.csv`` and (if image paths are in
-    ``metadata``) ``worst_errors.png``. Works for the neural models and the
-    baselines alike, because it only needs probabilities.
+    ``top_confusions.csv``, ``worst_errors.csv``, (if image paths are in
+    ``metadata``) ``worst_errors.png``, and the raw predictions
+    ``labels.npy`` / ``probabilities.npy``. The raw predictions let
+    :func:`compare_models` draw several models in one figure later without
+    running the models again. Works for the neural models and the baselines
+    alike, because it only needs probabilities.
 
     Args:
         y_true: Integer class labels, shape ``(n,)``.
@@ -462,6 +466,8 @@ def evaluate_predictions(
 
     metrics = compute_metrics(y_true, y_prob, class_names)
     metrics["model"] = name
+    np.save(out_dir / "labels.npy", np.asarray(y_true).astype(int))
+    np.save(out_dir / "probabilities.npy", np.asarray(y_prob, dtype=np.float32))
     with open(out_dir / "metrics.json", "w", encoding="utf-8") as f:
         json.dump(metrics, f, indent=2)
 
@@ -554,6 +560,265 @@ def summarize_evaluations(eval_root: str | Path, split: str = "val") -> pd.DataF
 
 
 # ---------------------------------------------------------------------------
+# Comparing several models (Models A, B, C and the baselines)
+# ---------------------------------------------------------------------------
+
+
+def load_evaluation(eval_dir: str | Path) -> tuple[dict, np.ndarray, np.ndarray]:
+    """Read back one evaluation folder written by :func:`evaluate_predictions`.
+
+    Args:
+        eval_dir: A ``<name>_<split>`` folder.
+
+    Returns:
+        ``(metrics, y_true, y_prob)``.
+
+    Raises:
+        FileNotFoundError: If the folder has no saved predictions (it was
+            written before they were saved; evaluate the model again).
+    """
+    eval_dir = Path(eval_dir)
+    with open(eval_dir / "metrics.json", encoding="utf-8") as f:
+        metrics = json.load(f)
+    if not (eval_dir / "probabilities.npy").exists():
+        raise FileNotFoundError(f"{eval_dir} has no probabilities.npy; evaluate the model again.")
+    return metrics, np.load(eval_dir / "labels.npy"), np.load(eval_dir / "probabilities.npy")
+
+
+def per_class_table(evaluations: dict[str, dict], metric: str = "recall") -> pd.DataFrame:
+    """One row per model, one column per class, for one per-class metric.
+
+    Shows *which* classes each model gets wrong, e.g. whether a model that
+    beats another on macro-F1 does it by finding more melanomas or only by
+    being better on the easy ``nv`` class.
+
+    Args:
+        evaluations: Model name -> metrics dictionary from :func:`compute_metrics`.
+        metric: ``"precision"``, ``"recall"``, ``"f1"`` or ``"auc"``.
+
+    Returns:
+        A table indexed by model name.
+    """
+    rows = {name: {c: m["per_class"][c][metric] for c in m["class_names"]} for name, m in evaluations.items()}
+    return pd.DataFrame.from_dict(rows, orient="index").rename_axis("model")
+
+
+def plot_metric_comparison(
+    table: pd.DataFrame,
+    path: str | Path,
+    metrics: Sequence[str] = ("macro_f1", "melanoma_recall", "malignant_recall", "balanced_accuracy"),
+    title: str = "",
+) -> Path:
+    """Grouped bar chart of the headline metrics, one group per metric, one bar per model.
+
+    Args:
+        table: Output of :func:`summarize_evaluations` (needs a ``model`` column).
+        path: Output PNG path.
+        metrics: Columns of ``table`` to draw.
+        title: Figure title.
+
+    Returns:
+        The path of the saved figure.
+    """
+    plt = _pyplot()
+    fig, ax = plt.subplots(figsize=(max(7, 2.2 * len(metrics)), 4.5))
+    n_models = max(len(table), 1)
+    width = 0.8 / n_models
+    x = np.arange(len(metrics))
+    for i, (_, row) in enumerate(table.iterrows()):
+        values = [row[m] for m in metrics]
+        bars = ax.bar(x + (i - (n_models - 1) / 2) * width, values, width, label=row["model"])
+        ax.bar_label(bars, fmt="%.2f", fontsize=7)
+    ax.set_xticks(x, [m.replace("_", " ") for m in metrics])
+    ax.set_ylim(0, 1.05)
+    ax.set_ylabel("score")
+    ax.set_title(title or "Model comparison")
+    ax.legend(fontsize=8)
+    fig.tight_layout()
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    return path
+
+
+def plot_roc_comparison(
+    predictions: dict[str, tuple[np.ndarray, np.ndarray]],
+    class_names: Sequence[str],
+    class_name: str,
+    path: str | Path,
+    title: str = "",
+) -> Path:
+    """One-vs-rest ROC curve of a single class, one curve per model.
+
+    Args:
+        predictions: Model name -> ``(y_true, y_prob)``.
+        class_names: Class names in label order.
+        class_name: The class to draw, e.g. ``"mel"``.
+        path: Output PNG path.
+        title: Figure title.
+
+    Returns:
+        The path of the saved figure.
+    """
+    plt = _pyplot()
+    k = list(class_names).index(class_name)
+    fig, ax = plt.subplots(figsize=(6.5, 6))
+    for name, (y_true, y_prob) in predictions.items():
+        positives = np.asarray(y_true) == k
+        if positives.all() or not positives.any():
+            continue
+        fpr, tpr, _ = roc_curve(positives, y_prob[:, k])
+        ax.plot(fpr, tpr, label=f"{name} (AUC = {roc_auc_score(positives, y_prob[:, k]):.3f})")
+    ax.plot([0, 1], [0, 1], "k--", linewidth=1, label="chance")
+    ax.set_xlabel("False positive rate")
+    ax.set_ylabel(f"True positive rate ({class_name} recall)")
+    ax.set_title(title or f"ROC for {class_name} vs rest, all models")
+    ax.legend(loc="lower right", fontsize=8)
+    fig.tight_layout()
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    return path
+
+
+def plot_confusion_grid(evaluations: dict[str, dict], path: str | Path, title: str = "") -> Path:
+    """Row-normalised confusion matrices of several models side by side.
+
+    Args:
+        evaluations: Model name -> metrics dictionary (needs ``confusion_matrix``
+            and ``class_names``).
+        path: Output PNG path.
+        title: Figure title.
+
+    Returns:
+        The path of the saved figure.
+    """
+    plt = _pyplot()
+    n = max(len(evaluations), 1)
+    fig, axes = plt.subplots(1, n, figsize=(5.2 * n, 5), squeeze=False)
+    for ax, (name, m) in zip(axes[0], evaluations.items()):
+        cm = np.asarray(m["confusion_matrix"], dtype=float)
+        rows = cm.sum(axis=1, keepdims=True)
+        norm = np.divide(cm, rows, out=np.zeros_like(cm), where=rows > 0)
+        ax.imshow(norm, cmap="Blues", vmin=0, vmax=1)
+        names = m["class_names"]
+        ax.set_xticks(range(len(names)), names, rotation=45)
+        ax.set_yticks(range(len(names)), names)
+        ax.set_xlabel("Predicted class")
+        ax.set_ylabel("True class")
+        ax.set_title(f"{name}\nmacro-F1 {m['macro_f1']:.3f}, mel recall {m['melanoma_recall']:.2f}", fontsize=10)
+        for i in range(norm.shape[0]):
+            for j in range(norm.shape[1]):
+                ax.text(j, i, f"{norm[i, j]:.2f}", ha="center", va="center", fontsize=7,
+                        color="white" if norm[i, j] > 0.5 else "black")
+    if title:
+        fig.suptitle(title)
+    fig.tight_layout()
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, dpi=130)
+    plt.close(fig)
+    return path
+
+
+def compare_models(eval_root: str | Path, split: str = "val", names: Sequence[str] | None = None) -> Path:
+    """Write the side-by-side comparison of every evaluated model of one split.
+
+    Reads the ``<name>_<split>`` folders written by :func:`evaluate_predictions`
+    and writes into ``<eval_root>/comparison_<split>/``:
+
+    * ``summary.csv`` (headline metrics, best macro-F1 first),
+    * ``per_class_recall.csv`` and ``per_class_f1.csv``,
+    * ``metrics.png`` (grouped bars), ``confusion_matrices.png`` (one
+      row-normalised matrix per model), ``roc_mel.png`` (melanoma ROC of
+      every model; only models whose predictions were saved).
+
+    Args:
+        eval_root: Folder that holds the evaluation sub-folders.
+        split: ``"val"`` or ``"test"``.
+        names: Only these models (folder names without ``_<split>``), in this
+            order; ``None`` means all of them.
+
+    Returns:
+        The comparison folder.
+    """
+    eval_root = Path(eval_root)
+    folders = sorted(eval_root.glob(f"*_{split}/metrics.json"))
+    if names is not None:
+        wanted = {f"{n}_{split}" for n in names}
+        folders = [f for f in folders if f.parent.name in wanted]
+        order = {f"{n}_{split}": i for i, n in enumerate(names)}
+        folders.sort(key=lambda f: order[f.parent.name])
+
+    evaluations: dict[str, dict] = {}
+    predictions: dict[str, tuple[np.ndarray, np.ndarray]] = {}
+    for metrics_file in folders:
+        with open(metrics_file, encoding="utf-8") as f:
+            m = json.load(f)
+        name = m.get("model", metrics_file.parent.name)
+        evaluations[name] = m
+        if (metrics_file.parent / "probabilities.npy").exists():
+            _, y_true, y_prob = load_evaluation(metrics_file.parent)
+            predictions[name] = (y_true, y_prob)
+
+    out = eval_root / f"comparison_{split}"
+    out.mkdir(parents=True, exist_ok=True)
+    if not evaluations:
+        return out
+
+    table = summarize_evaluations(eval_root, split)
+    table = table[table["model"].isin(evaluations)].reset_index(drop=True)
+    table.to_csv(out / "summary.csv", index=False)
+    per_class_table(evaluations, "recall").to_csv(out / "per_class_recall.csv")
+    per_class_table(evaluations, "f1").to_csv(out / "per_class_f1.csv")
+    plot_metric_comparison(table, out / "metrics.png", title=f"Model comparison ({split} split)")
+    plot_confusion_grid(evaluations, out / "confusion_matrices.png", title=f"Confusion matrices, normalised by true class ({split} split)")
+    class_names = next(iter(evaluations.values()))["class_names"]
+    if predictions and "mel" in class_names:
+        plot_roc_comparison(predictions, class_names, "mel", out / "roc_mel.png",
+                            title=f"Melanoma vs rest ROC ({split} split)")
+    return out
+
+
+#: Categories for the hand-filled ``failure_category`` column of
+#: ``worst_errors.csv`` (see report/evaluation_and_deployment_plan.md, section 4).
+FAILURE_CATEGORIES: tuple[str, ...] = (
+    "look_alike",       # visually similar classes, e.g. mel vs nv
+    "image_quality",    # hair, ruler, ink, vignetting, blur, lighting
+    "rare_class",       # df / vasc: too few training images
+    "label_noise",      # diagnosis not confirmed by histology, label looks doubtful
+    "unusual_pattern",  # atypical site, age or appearance
+    "other",
+)
+
+
+def failure_category_counts(error_table: pd.DataFrame) -> pd.Series:
+    """Count the hand-filled failure categories of an error table.
+
+    Args:
+        error_table: ``worst_errors.csv`` after the ``failure_category``
+            column has been filled in.
+
+    Returns:
+        Number of errors per category (all categories, zeros included), plus
+        ``"unlabelled"`` for empty cells.
+
+    Raises:
+        ValueError: If a cell holds a category that is not in
+            :data:`FAILURE_CATEGORIES` (usually a typo).
+    """
+    filled = error_table["failure_category"].fillna("").astype(str).str.strip()
+    unknown = sorted(set(filled[filled != ""]) - set(FAILURE_CATEGORIES))
+    if unknown:
+        raise ValueError(f"Unknown failure categories {unknown}; use one of {FAILURE_CATEGORIES}.")
+    counts = filled[filled != ""].value_counts().reindex(FAILURE_CATEGORIES, fill_value=0)
+    counts["unlabelled"] = int((filled == "").sum())
+    return counts
+
+
+# ---------------------------------------------------------------------------
 # Command line
 # ---------------------------------------------------------------------------
 
@@ -577,7 +842,10 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         help="A .npy file of predicted probabilities (n_samples, n_classes) in the split's row order, "
              "e.g. saved by a baseline script.",
     )
-    source.add_argument("--summary", action="store_true", help="Only print/save the comparison table of past evaluations.")
+    source.add_argument(
+        "--summary", action="store_true",
+        help="Only refresh the comparison table and figures of past evaluations.",
+    )
     parser.add_argument(
         "--split", choices=["val", "test"], default="val",
         help="Split to evaluate. 'test' is for the FINAL model and the baselines only, once.",
@@ -611,7 +879,9 @@ def main(argv: Sequence[str] | None = None) -> None:
 
     Outputs go to ``<experiments_dir>/eval/<name>_<split>/``; the comparison
     table of every evaluation of that split is refreshed in
-    ``<experiments_dir>/eval/summary_<split>.csv``.
+    ``<experiments_dir>/eval/summary_<split>.csv``, and the side-by-side
+    figures in ``<experiments_dir>/eval/comparison_<split>/`` (see
+    :func:`compare_models`).
     """
     from src.config import load_config, resolve_path
 
@@ -662,6 +932,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     table.to_csv(eval_root / f"summary_{args.split}.csv", index=False)
     print(f"\nAll evaluations on the {args.split} split:")
     print(table.to_string(index=False, float_format=lambda v: f"{v:.4f}"))
+    print(f"Comparison figures and per-class tables in {compare_models(eval_root, args.split)}")
 
 
 if __name__ == "__main__":

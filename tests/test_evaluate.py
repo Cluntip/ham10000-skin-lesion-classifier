@@ -7,14 +7,19 @@ import pandas as pd
 import pytest
 
 from src.evaluate import (
+    FAILURE_CATEGORIES,
     build_error_table,
+    compare_models,
     compute_metrics,
     error_rate_by,
     evaluate_predictions,
+    failure_category_counts,
     find_worst_errors,
+    load_evaluation,
     majority_baseline_probs,
     malignant_recall,
     most_common_confusions,
+    per_class_table,
     summarize_evaluations,
 )
 
@@ -103,8 +108,12 @@ def test_evaluate_predictions_writes_all_files(tmp_path):
     y = rng.integers(0, 7, size=60)
     probs = rng.dirichlet(np.ones(7), size=60)
     evaluate_predictions(y, probs, CLASSES, tmp_path, name="random")
-    for name in ("metrics.json", "confusion_matrix.png", "roc_curves.png", "top_confusions.csv", "worst_errors.csv"):
+    for name in ("metrics.json", "confusion_matrix.png", "roc_curves.png", "top_confusions.csv", "worst_errors.csv",
+                 "labels.npy", "probabilities.npy"):
         assert (tmp_path / name).exists(), name
+    _, y_back, probs_back = load_evaluation(tmp_path)
+    assert np.array_equal(y_back, y)
+    assert np.allclose(probs_back, probs, atol=1e-6)
 
 
 def test_majority_baseline_predicts_majority_with_chance_auc():
@@ -152,3 +161,49 @@ def test_cli_majority_baseline_end_to_end(tmp_path):
     assert metrics["per_class"]["nv"]["recall"] == 1.0
     assert metrics["melanoma_recall"] == 0.0
     assert (tmp_path / "exp" / "eval" / "summary_val.csv").exists()
+    assert (tmp_path / "exp" / "eval" / "comparison_val" / "metrics.png").exists()
+
+
+def _three_models(root):
+    """A perfect model, a model that misses every melanoma, and the majority baseline."""
+    y = np.repeat(np.arange(7), 4)
+    misses_mel = np.where(y == 4, 5, y)  # mel -> nv
+    evaluate_predictions(y, one_hot_probs(y), CLASSES, root / "model_a_val", name="model_a")
+    evaluate_predictions(y, one_hot_probs(misses_mel), CLASSES, root / "model_b_val", name="model_b")
+    evaluate_predictions(y, one_hot_probs(np.full(len(y), 5)), CLASSES, root / "majority_val", name="majority")
+    return y
+
+
+def test_per_class_table_shows_which_class_fails(tmp_path):
+    _three_models(tmp_path)
+    evaluations = {n: json.loads((tmp_path / f"{n}_val" / "metrics.json").read_text()) for n in ("model_a", "model_b")}
+    recall = per_class_table(evaluations, "recall")
+    assert list(recall.columns) == CLASSES
+    assert recall.loc["model_a", "mel"] == 1.0
+    assert recall.loc["model_b", "mel"] == 0.0
+    assert recall.loc["model_b", "bcc"] == 1.0
+
+
+def test_compare_models_writes_tables_and_figures(tmp_path):
+    _three_models(tmp_path)
+    evaluate_predictions(np.arange(7), one_hot_probs(np.arange(7)), CLASSES, tmp_path / "final_test", name="final")
+    out = compare_models(tmp_path, "val")
+    for name in ("summary.csv", "per_class_recall.csv", "per_class_f1.csv", "metrics.png",
+                 "confusion_matrices.png", "roc_mel.png"):
+        assert (out / name).exists(), name
+    summary = pd.read_csv(out / "summary.csv")
+    assert summary["model"].tolist() == ["model_a", "model_b", "majority"]  # best macro-F1 first, no test rows
+
+    only_two = compare_models(tmp_path, "val", names=["majority", "model_a"])
+    assert pd.read_csv(only_two / "per_class_recall.csv")["model"].tolist() == ["majority", "model_a"]
+
+
+def test_failure_category_counts():
+    table = pd.DataFrame({"failure_category": ["look_alike", "look_alike", "rare_class", "", None]})
+    counts = failure_category_counts(table)
+    assert counts["look_alike"] == 2
+    assert counts["rare_class"] == 1
+    assert counts["unlabelled"] == 2
+    assert set(FAILURE_CATEGORIES) <= set(counts.index)
+    with pytest.raises(ValueError, match="lookalike"):
+        failure_category_counts(pd.DataFrame({"failure_category": ["lookalike"]}))
