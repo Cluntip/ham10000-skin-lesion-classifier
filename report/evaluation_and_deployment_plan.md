@@ -116,4 +116,19 @@ After each run, `compare_models` refreshes `experiments/eval/comparison_val/` fr
 
 **Temporary model.** Until Models A, B and C are trained, the notebook trains a frozen EfficientNet-B0 for 3 epochs. It is only a pipeline check, not one of the compared models. It is saved to `models/temporary/` and goes through evaluation, the benchmark and the Gradio demo (`python app/app.py --model-dir models/temporary`).
 
-**Results.** To be filled in from `comparison_val/` once Models A, B and C are trained.
+**Pipeline check on Colab (T4, 4 Dec 2026).**
+- `notebooks/04_model_evaluation.ipynb` ran from start to end: 32 tests passed, and Models A/B/C were skipped because they are not trained yet.
+- The temporary model trained for 3 epochs, about 2 min per epoch, and was evaluated on the validation split (1,502 images).
+- The comparison files and the demo were produced. The demo classified a validation melanoma as `mel` (73.8 %) and showed the referral note.
+
+| Model | Macro-F1 | Melanoma recall | Malignant recall | Accuracy | Balanced acc. | Macro AUC |
+|---|---:|---:|---:|---:|---:|---:|
+| Temporary model (frozen EfficientNet-B0, 3 epochs; pipeline check only) | 0.461 | 0.467 | 0.642 | 0.645 | 0.624 | 0.907 |
+| Majority class (always `nv`) | 0.115 | 0.000 | 0.000 | 0.670 | 0.143 | 0.500 |
+
+- Even a 3-epoch frozen network beats the majority baseline by a wide margin on every metric except accuracy. This is the accuracy trap again.
+- Its accuracy (0.645) is *lower* than always saying `nv` (0.670), because class weights trade `nv` recall (0.70) for recall on the rare classes (`vasc` 0.90, `df` 0.76).
+- Its weakest classes are `mel` (F1 0.37), `df` (0.29) and `vasc` (0.34). For `df` and `vasc` the low F1 comes from low precision, not low recall.
+- Speed and size, from `--benchmark 50` on the T4: **16.5 ± 1.9 ms** per image, **17.2 MB**. ResNet-50 models will be larger (about 95 MB, see section 5).
+
+**Results of Models A, B and C.** To be filled in from `comparison_val/` once they are trained.
