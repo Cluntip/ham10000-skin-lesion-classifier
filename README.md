@@ -114,10 +114,11 @@ python -m src.train --config configs/base.yaml --set train.learning_rate=0.0001 
 python -m src.evaluate --config configs/base.yaml --baseline majority           # trivial baseline, validation split
 python -m src.evaluate --config configs/base.yaml --probs logreg_val.npy        # any saved probabilities (e.g. learned baseline)
 python -m src.evaluate --config configs/base.yaml --model path/to/model.keras   # validation-set evaluation of any model
+python -m src.evaluate --config configs/base.yaml --summary                     # side-by-side comparison of all evaluated models
 python -m src.evaluate --config configs/final.yaml --split test                # test-set evaluation of the final model (once)
 python -m src.predict path/to/image.jpg                    # single-image prediction
 python -m src.predict path/to/image.jpg --benchmark 50     # inference time per image and model size
-pip install -r app/requirements.txt && python app/app.py   # live demo
+pip install -r app/requirements.txt && python app/app.py   # live demo (--model-dir for another model folder)
 pytest                                                     # unit tests
 ```
 

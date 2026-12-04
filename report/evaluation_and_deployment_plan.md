@@ -28,7 +28,8 @@ All of these come from `src.evaluate.compute_metrics`.
 | Ghada (data) | `make_datasets(config)["val"/"test"]` is **not shuffled** (✅ in her pipeline). `evaluate.py` takes its metadata from the same cleaned splits (`data._prepared_splits`) and stops if the label order differs. Training and inference share `data.load_image` / `data.preprocess_image`; `predict.py` calls them directly. |
 | Ammar / Marwan (models, training) | Models output a **softmax over the 7 classes in `data.classes` order**. Save the final model with `src.predict.save_artifacts(model, config)`. |
 | Ammar (baselines) | The learned baseline saves its validation probabilities as a `.npy` array of shape `(n_val, 7)` in the row order of the validation split. `python -m src.evaluate --config configs/base.yaml --probs <file>.npy --name logreg_baseline` then produces the same metrics and plots as for the neural models. The majority baseline is built into `evaluate.py` (`--baseline majority`): it uses the training-set class frequencies for every image. |
-| Amr (experiments) | `metrics.json` from each evaluation can be added to the experiment log. |
+| Amr (experiments) | `metrics.json` from each evaluation can be added to the experiment log (to connect with `src/tracking.py` once PR #4 is merged). |
+| Marwan / Ammar (trained models) | Save each trained model as `models/custom_cnn.keras` (A), `models/resnet50_frozen.keras` (B), `models/resnet50_finetune.keras` (C), e.g. `model.save(f"models/{config['model']['name']}.keras")` at the end of `src/train.py`. `notebooks/04_model_evaluation.ipynb` evaluates whichever of these files exist. |
 
 ## 4. Error analysis protocol
 
@@ -71,7 +72,7 @@ All of these come from `src.evaluate.compute_metrics`.
 |---|---|
 | 1 (Week 9) ✅ | This plan; `evaluate.py` (all metrics, plots, error tables) with unit tests; `predict.py` (save/load, prediction, benchmark, warm-up); the Gradio demo; the artefact contract. Everything tested on a Colab T4: all tests pass, and the demo launched with a dummy model. |
 | 2 (Week 10) ✅ (learned baseline pending) | `evaluate.py` connected to Ghada's pipeline. Majority baseline measured on the validation set; logistic-regression baseline measured as soon as Ammar's probabilities exist. Comparison table in `experiments/eval/summary_val.csv`. |
-| 3 (Week 12) | Confusion matrix, ROC and failure cases for Models A, B and C on the validation set. Demo running with a temporary model. |
+| 3 (Week 12) 🔄 | Tooling ✅: every evaluation also saves its predictions; `compare_models` puts all models side by side (summary, per-class recall/F1, bar chart, confusion matrices, melanoma ROC); failure categories fixed in `FAILURE_CATEGORIES`; demo `--model-dir`. `notebooks/04_model_evaluation.ipynb` trains a temporary model and runs evaluation, benchmark and demo with it. Waiting for: trained Models A, B and C, to run the same notebook on them. |
 | 4 (Week 13) | One test-set run for the final model and the baselines; error analysis filled in; benchmark numbers; report sections 6 and 7 drafted. |
 | Week 14 | Live demo, including a failure case. |
 
@@ -90,3 +91,29 @@ Measured on 27 Nov 2026 on Colab with `notebooks/03_baseline_evaluation.ipynb`. 
 - The validation and test splits have the same class counts (1,006 `nv`, 167 `mel`, 165 `bkl`, 77 `bcc`, 49 `akiec`, 21 `vasc`, 17 `df`). Rare classes have few validation images (`df` = 17, `vasc` = 21), so their per-class recall will be noisy. Report it with that caveat.
 
 Reproduce with `python -m src.evaluate --config configs/base.yaml --baseline majority`.
+
+## 8. Model comparison (Milestone 3)
+
+**How every model is evaluated.** `python -m src.evaluate --config configs/base.yaml --model models/<name>.keras --name <name>` writes, for one model on the validation split:
+
+- `metrics.json`: all metrics.
+- `confusion_matrix.png`: counts and the row-normalised matrix.
+- `roc_curves.png`: one-vs-rest ROC curve and AUC per class.
+- `top_confusions.csv`.
+- `worst_errors.csv` / `.png`: the 20 most confident mistakes.
+- `labels.npy` / `probabilities.npy`: the raw predictions.
+
+After each run, `compare_models` refreshes `experiments/eval/comparison_val/` from the saved predictions, with no need to run the models again:
+
+| File | Shows |
+|---|---|
+| `summary.csv`, `metrics.png` | Macro-F1, melanoma recall, malignant recall and balanced accuracy of every model, best macro-F1 first. |
+| `per_class_recall.csv`, `per_class_f1.csv` | Which classes each model gets wrong, e.g. whether a better macro-F1 comes from finding more melanomas or only from the easy `nv` class. |
+| `confusion_matrices.png` | One row-normalised confusion matrix per model, side by side. |
+| `roc_mel.png` | The melanoma-vs-rest ROC curve of every model in one plot. It shows which model can reach a given melanoma recall with the fewest false alarms. |
+
+**Failure categories.** The hand-filled `failure_category` column uses exactly these values: `look_alike`, `image_quality`, `rare_class`, `label_noise`, `unusual_pattern` and `other` (`src.evaluate.FAILURE_CATEGORIES`; see section 4). `failure_category_counts` counts them and rejects typos. They are filled in for the final model in Milestone 4.
+
+**Temporary model.** Until Models A, B and C are trained, the notebook trains a frozen EfficientNet-B0 for 3 epochs. It is only a pipeline check, not one of the compared models. It is saved to `models/temporary/` and goes through evaluation, the benchmark and the Gradio demo (`python app/app.py --model-dir models/temporary`).
+
+**Results.** To be filled in from `comparison_val/` once Models A, B and C are trained.
