@@ -8,6 +8,7 @@ Run::
     pip install -r app/requirements.txt
     python app/app.py                 # local, http://127.0.0.1:7860
     python app/app.py --share         # temporary public link (e.g. from Colab)
+    python app/app.py --model-dir models/temporary   # another model folder
 
 Owner: Evaluation & Deployment Engineer.
 """
@@ -48,6 +49,10 @@ DISCLAIMER = (
 
 EXAMPLES_DIR = Path(__file__).parent / "examples"
 
+#: Folder with ``final_model.keras`` + ``inference_config.json``; ``None``
+#: means the default ``models/``. Set by ``--model-dir``.
+MODEL_DIR: Path | None = None
+
 
 def classify(image):
     """Gradio callback: run the model on one uploaded image.
@@ -60,7 +65,7 @@ def classify(image):
     """
     if image is None:
         return {}, "Upload an image first."
-    result = predict_array(image)
+    result = predict_array(image, model_dir=MODEL_DIR)
     label = result["label"]
 
     notes = [f"### {label}: {CLASS_DESCRIPTIONS.get(label, label)}", f"Confidence: **{result['confidence']:.1%}**"]
@@ -96,8 +101,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Start the Gradio demo.")
     parser.add_argument("--share", action="store_true", help="Create a temporary public link.")
     parser.add_argument("--port", type=int, default=7860)
+    parser.add_argument("--model-dir", default=None, help="Model folder (default: models/).")
     args = parser.parse_args()
-    print(f"Model loaded and warmed up in {warm_up() / 1000:.1f} s")
+    global MODEL_DIR
+    MODEL_DIR = Path(args.model_dir) if args.model_dir else None
+    print(f"Model loaded and warmed up in {warm_up(MODEL_DIR) / 1000:.1f} s")
     build_demo().launch(share=args.share, server_port=args.port)
 
 

@@ -7,6 +7,7 @@ It uses the same model and preprocessing as `python -m src.predict`.
 pip install -r requirements.txt -r app/requirements.txt
 python app/app.py            # http://127.0.0.1:7860
 python app/app.py --share    # temporary public link (useful on Colab)
+python app/app.py --model-dir models/temporary   # use another model folder
 ```
 
 The demo needs the final model in `models/` (see [`models/README.md`](../models/README.md)).
