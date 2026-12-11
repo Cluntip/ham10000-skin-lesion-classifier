@@ -121,16 +121,39 @@ def build_custom_cnn(config: dict) -> keras.Model:
     return keras.Model(inputs, outputs, name="custom_cnn")
 
 
-def build_resnet50_frozen(config: dict) -> keras.Model:
-    """Model B: ImageNet ResNet-50 with a frozen base and a new classifier.
+def build_resnet50_frozen(config: dict, *, weights: str | None = "imagenet") -> keras.Model:
+    """Build Model B with a frozen ResNet-50 backbone and a trainable classifier.
 
-    Args:
-        config: The project configuration.
-
-    Returns:
-        An uncompiled Keras model with a 7-way softmax output.
+    Use weights=None to inspect the architecture or rebuild it to load a
+    complete checkpoint without downloading the ImageNet weights first.
     """
-    raise NotImplementedError
+    input_shape = _input_shape(config)
+    backbone = keras.applications.ResNet50(
+        include_top=False,
+        weights=weights,
+        input_shape=input_shape,
+    )
+    backbone.trainable = False
+
+    inputs = keras.Input(shape=input_shape, dtype="float32", name="image")
+    # Match Keras ResNet-50 preprocessing on RGB inputs scaled to [0, 1].
+    # Built-in operations keep the exported model loadable in a fresh process.
+    features = keras.ops.flip(inputs, axis=-1)
+    features = keras.layers.Rescaling(
+        scale=255.0,
+        offset=(-103.939, -116.779, -123.68),
+        name="resnet_preprocessing",
+    )(features)
+    features = backbone(features, training=False)
+    features = keras.layers.GlobalAveragePooling2D(name="global_average_pool")(features)
+    features = keras.layers.Dense(
+        config["model"].get("head_units", 128), activation="relu", name="classifier_hidden"
+    )(features)
+    features = keras.layers.Dropout(config["model"]["dropout"], name="classifier_dropout")(features)
+    outputs = keras.layers.Dense(
+        len(config["data"]["classes"]), activation="softmax", name="class_probabilities"
+    )(features)
+    return keras.Model(inputs, outputs, name="ham10000_resnet50")
 
 
 def build_resnet50_finetune(config: dict) -> keras.Model:

@@ -1,0 +1,9 @@
+extends: base.yaml
+
+experiment:
+  name: resnet50_frozen
+
+model:
+  name: resnet50_frozen
+  head_units: 128
+  dropout: 0.3
