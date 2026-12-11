@@ -13,6 +13,8 @@ from typing import Callable
 
 import keras
 
+from src.config import resolve_path
+
 
 def _input_shape(config: dict) -> tuple[int, int, int]:
     """Image input shape ``(height, width, 3)`` from the config."""
@@ -157,15 +159,30 @@ def build_resnet50_frozen(config: dict, *, weights: str | None = "imagenet") -> 
 
 
 def build_resnet50_finetune(config: dict) -> keras.Model:
-    """Model C: ResNet-50 with its last block unfrozen (small learning rate).
+    """Load Model B's checkpoint and unfreeze the last residual block.
 
-    Args:
-        config: The project configuration.
-
-    Returns:
-        An uncompiled Keras model with a 7-way softmax output.
+    The classifier remains trainable. Batch normalization and all earlier
+    backbone layers stay frozen. The shared trainer compiles the model after
+    these trainability settings have been applied.
     """
-    raise NotImplementedError
+    checkpoint = config["model"].get("frozen_weights")
+    if not checkpoint:
+        raise ValueError("Set model.frozen_weights to a trained Model B checkpoint.")
+    weights_path = resolve_path(checkpoint)
+    if not weights_path.is_file():
+        raise FileNotFoundError(f"Model B checkpoint not found at {weights_path}.")
+
+    model = build_resnet50_frozen(config, weights=None)
+    model.load_weights(weights_path)
+
+    backbone = model.get_layer("resnet50")
+    backbone.trainable = True
+    for layer in backbone.layers:
+        layer.trainable = layer.name.startswith("conv5_block3_") and isinstance(
+            layer, keras.layers.Conv2D
+        )
+
+    return model
 
 
 MODEL_BUILDERS: dict[str, Callable[[dict], keras.Model]] = {
