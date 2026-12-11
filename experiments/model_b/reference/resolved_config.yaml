@@ -1,0 +1,41 @@
+experiment:
+  name: resnet50_frozen
+  seed: 42
+data:
+  raw_dir: data/raw
+  processed_dir: data/processed
+  metadata_file: HAM10000_metadata.csv
+  image_size:
+  - 224
+  - 224
+  classes:
+  - akiec
+  - bcc
+  - bkl
+  - df
+  - mel
+  - nv
+  - vasc
+  split:
+    seed: 42
+    train: 0.7
+    val: 0.15
+    test: 0.15
+    group_by: lesion_id
+    stratify_by: dx
+  class_weights: true
+  augmentation: true
+model:
+  name: resnet50_frozen
+  dropout: 0.3
+  head_units: 128
+train:
+  optimizer: adam
+  learning_rate: 0.001
+  momentum: 0.9
+  batch_size: 32
+  epochs: 30
+  early_stopping_patience: 5
+paths:
+  experiments_dir: experiments
+  models_dir: models

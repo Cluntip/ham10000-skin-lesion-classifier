@@ -18,9 +18,10 @@ import argparse
 from typing import Sequence
 
 import keras
+import pandas as pd
 
 from src import data, models
-from src.config import load_config, set_seed
+from src.config import load_config, resolve_path, set_seed
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
@@ -42,7 +43,18 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         help="Override config values, e.g. --set train.learning_rate=0.0001",
     )
     parser.add_argument("--seed", type=int, default=None, help="Override experiment.seed.")
-    return parser.parse_args(argv)
+    parser.add_argument(
+        "--save-weights", metavar="PATH", help="Save trained weights to a .weights.h5 file."
+    )
+    parser.add_argument(
+        "--save-history", metavar="PATH", help="Save per-epoch training and validation metrics to CSV."
+    )
+    args = parser.parse_args(argv)
+    if args.save_weights is not None and not args.save_weights.endswith(".weights.h5"):
+        parser.error("--save-weights requires a path ending in .weights.h5")
+    if args.save_history is not None and not args.save_history.endswith(".csv"):
+        parser.error("--save-history requires a path ending in .csv")
+    return args
 
 
 def build_optimizer(train_cfg: dict) -> keras.optimizers.Optimizer:
@@ -125,7 +137,17 @@ def main(argv: Sequence[str] | None = None) -> None:
     config = load_config(args.config, args.set)
     if args.seed is not None:
         config["experiment"]["seed"] = args.seed
-    train(config)
+    model, history = train(config)
+    if args.save_history is not None:
+        history_path = resolve_path(args.save_history)
+        history_path.parent.mkdir(parents=True, exist_ok=True)
+        epochs = [epoch + 1 for epoch in history.epoch]
+        pd.DataFrame(history.history, index=epochs).to_csv(history_path, index_label="epoch")
+
+    if args.save_weights is not None:
+        weights_path = resolve_path(args.save_weights)
+        weights_path.parent.mkdir(parents=True, exist_ok=True)
+        model.save_weights(weights_path)
 
 
 if __name__ == "__main__":
