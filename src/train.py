@@ -18,9 +18,10 @@ import argparse
 from typing import Sequence
 
 import keras
+import pandas as pd
 
-from src import data, models
-from src.config import load_config, set_seed
+from src import data, models, tracking
+from src.config import load_config, resolve_path, set_seed
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
@@ -45,7 +46,18 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--author", default=None, help="Who runs it (default: $EXPERIMENT_AUTHOR or git user).")
     parser.add_argument("--notes", default="", help="Remark stored in the experiment log.")
     parser.add_argument("--no-log", action="store_true", help="Do not record this run in experiments/.")
-    return parser.parse_args(argv)
+    parser.add_argument(
+        "--save-weights", metavar="PATH", help="Save trained weights to a .weights.h5 file."
+    )
+    parser.add_argument(
+        "--save-history", metavar="PATH", help="Save per-epoch training and validation metrics to CSV."
+    )
+    args = parser.parse_args(argv)
+    if args.save_weights is not None and not args.save_weights.endswith(".weights.h5"):
+        parser.error("--save-weights requires a path ending in .weights.h5")
+    if args.save_history is not None and not args.save_history.endswith(".csv"):
+        parser.error("--save-history requires a path ending in .csv")
+    return args
 
 
 def build_optimizer(train_cfg: dict) -> keras.optimizers.Optimizer:
@@ -123,23 +135,42 @@ def train(config: dict) -> tuple[keras.Model, keras.callbacks.History]:
 
 
 def main(argv: Sequence[str] | None = None) -> None:
-    """Command-line entry point: load the config, train, and log the run.
+    """Command-line entry point: load the config, train, log the run and save outputs.
 
     Every run is recorded in ``experiments/`` (run record, learning curves and
-    the experiment table) through :func:`src.experiments.run_one`, unless
-    ``--no-log`` is given.
+    the experiment table) with :func:`src.tracking.log_run`, unless
+    ``--no-log`` is given. ``--save-history`` and ``--save-weights`` also
+    write the history CSV and the trained weights to the given paths.
     """
     args = parse_args(argv)
-    if args.no_log:
-        config = load_config(args.config, args.set)
-        if args.seed is not None:
-            config["experiment"]["seed"] = args.seed
-        train(config)
-        return
+    config = load_config(args.config, args.set)
+    if args.seed is not None:
+        config["experiment"]["seed"] = args.seed
 
-    from src.experiments import run_one
+    with tracking.Timer() as timer:
+        model, history = train(config)
 
-    run_one(args.config, overrides=args.set, seed=args.seed, author=args.author, notes=args.notes, train_fn=train)
+    if not args.no_log:
+        tracking.log_run(
+            config,
+            model=model,
+            history=history.history,
+            train_time_s=timer.seconds,
+            config_file=args.config,
+            author=args.author,
+            notes=args.notes,
+        )
+
+    if args.save_history is not None:
+        history_path = resolve_path(args.save_history)
+        history_path.parent.mkdir(parents=True, exist_ok=True)
+        epochs = [epoch + 1 for epoch in history.epoch]
+        pd.DataFrame(history.history, index=epochs).to_csv(history_path, index_label="epoch")
+
+    if args.save_weights is not None:
+        weights_path = resolve_path(args.save_weights)
+        weights_path.parent.mkdir(parents=True, exist_ok=True)
+        model.save_weights(weights_path)
 
 
 if __name__ == "__main__":

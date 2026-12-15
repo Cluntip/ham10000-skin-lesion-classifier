@@ -1,0 +1,7 @@
+extends: resnet50_frozen.yaml
+
+experiment:
+  name: resnet50_frozen_no_dropout
+
+model:
+  dropout: 0.0
