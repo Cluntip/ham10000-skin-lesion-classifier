@@ -6,16 +6,22 @@ change exactly one key, its *factor*. The runner checks this rule before it
 trains anything, then trains every config of the study, logs each run with
 :mod:`src.tracking` and saves its learning curves.
 
+A setup that was already trained with the same seed is **reused, not trained
+again**: the reference configuration is part of all three studies but is
+trained once, and a study interrupted by a Colab disconnect continues where
+it stopped. ``--retrain`` forces a new run (e.g. after a code change).
+
 Usage::
 
     python -m src.experiments list
     python -m src.experiments run --study learning_rate            # 3 runs
     python -m src.experiments run --study optimizer --set model.name=resnet50_frozen
-    python -m src.experiments run --config configs/base.yaml --seeds 42 43 44
+    python -m src.experiments run --config configs/base.yaml --seeds 42 43 44 --name final
     python -m src.experiments run --study batch_size --dry-run     # show the plan only
     python -m src.experiments log                                  # rebuild the CSV table
     python -m src.experiments plot --study learning_rate --metric val_loss
-    python -m src.experiments summary                              # mean ± std over seeds
+    python -m src.experiments summary --study learning_rate        # mean ± std, best value
+    python -m src.experiments import --history h.csv --info run_info.json --config cfg.yaml
 
 Only the train and validation splits are used. Model selection is done on
 validation metrics; the test split belongs to ``src/evaluate.py``.
@@ -26,9 +32,12 @@ Owner: Experimentation Engineer.
 from __future__ import annotations
 
 import argparse
+import json
+import re
 from pathlib import Path
 from typing import Callable, Sequence
 
+import pandas as pd
 import yaml
 
 from src import tracking
@@ -97,16 +106,34 @@ def check_one_factor(study_name: str, study: dict, studies_file: str | Path = ST
         raise ValueError(f"Study {study_name!r}: {factor!r} repeats a value: {values}")
 
 
-def already_logged(config: dict, study: str) -> bool:
-    """Return True if a run with the same setup, seed and study is already logged.
+def runs_for_study(records: Sequence[dict], study: str) -> list[dict]:
+    """Return the runs that belong to ``study`` (including shared reference runs)."""
+    return [record for record in records if study in tracking.record_studies(record)]
 
-    Used by ``--skip-existing`` to resume a study after a Colab disconnect.
+
+def study_table(out_dir: str | Path, study: str, factor: str | None = None) -> pd.DataFrame:
+    """Experiment-table rows of one study, labelled with that study's factor.
+
+    A shared reference run belongs to several studies; here its ``study``,
+    ``factor`` and ``factor_value`` columns describe ``study`` only.
+
+    Args:
+        out_dir: The experiments folder.
+        study: Study name.
+        factor: Dotted config key the study varies (``None`` for a plain group).
+
+    Returns:
+        One row per run of the study.
     """
-    target = (tracking.setup_hash(config), int(config["experiment"]["seed"]), study)
-    for record in tracking.load_runs(tracking.experiments_dir(config)):
-        if (record["setup_hash"], int(record["seed"]), record["study"]) == target:
-            return True
-    return False
+    rows = []
+    for record in runs_for_study(tracking.load_runs(out_dir), study):
+        row = tracking.record_to_row(record)
+        row["study"] = study
+        if factor:
+            row["factor"] = factor
+            row["factor_value"] = tracking.get_by_path(record["config"], factor)
+        rows.append(row)
+    return pd.DataFrame(rows)
 
 
 def run_one(
@@ -118,10 +145,10 @@ def run_one(
     factor: str | None = None,
     author: str | None = None,
     notes: str = "",
-    skip_existing: bool = False,
+    retrain: bool = False,
     train_fn: Callable | None = None,
-) -> dict | None:
-    """Train one configuration with one seed and log it.
+) -> dict:
+    """Train one configuration with one seed and log it (or reuse an identical run).
 
     Args:
         config_path: The config file to train.
@@ -131,12 +158,12 @@ def run_one(
         factor: Dotted key the study varies (recorded with its value).
         author: Who runs it (see :func:`src.tracking.get_author`).
         notes: Free-text remark for the log.
-        skip_existing: Skip the run if the same setup, seed and study is logged.
+        retrain: Train even if the same setup and seed is already logged.
         train_fn: Function ``config -> (model, history)``; defaults to
             :func:`src.train.train`. Tests pass a fake one.
 
     Returns:
-        The run record, or ``None`` if the run was skipped.
+        The new run record, or the existing one that was reused.
     """
     config = load_config(config_path, overrides)
     if seed is not None:
@@ -144,9 +171,15 @@ def run_one(
     if study:
         config["experiment"]["study"] = study
 
-    if skip_existing and already_logged(config, study):
-        print(f"[skip] {Path(config_path).name} seed={config['experiment']['seed']} already logged for {study!r}")
-        return None
+    existing = None if retrain else tracking.find_run(config)
+    if existing is not None:
+        tracking.add_study(existing, study, tracking.experiments_dir(config))
+        tracking.build_log(tracking.experiments_dir(config))
+        print(
+            f"[reuse] {Path(config_path).name} seed={config['experiment']['seed']} is already logged as "
+            f"{existing['run_id']}; not trained again (use --retrain to force)."
+        )
+        return existing
 
     if train_fn is None:
         from src.train import train as train_fn  # imported here: TensorFlow loads only when training
@@ -221,7 +254,7 @@ def cmd_run(args: argparse.Namespace) -> None:
             factor=run["factor"],
             author=args.author,
             notes=args.notes,
-            skip_existing=args.skip_existing,
+            retrain=args.retrain,
         )
 
 
@@ -232,23 +265,34 @@ def cmd_log(args: argparse.Namespace) -> None:
     print(f"{len(table)} runs -> {out_dir / 'experiment_log.csv'}")
 
 
+def study_factor(study: str) -> str | None:
+    """Return the factor of a study defined in ``configs/studies.yaml`` (else ``None``)."""
+    return load_studies().get(study, {}).get("factor")
+
+
 def cmd_plot(args: argparse.Namespace) -> None:
     """Overlay one metric for all runs of a study and save the figure."""
     out_dir = tracking.experiments_dir(load_config(args.config))
-    runs = [r for r in tracking.load_runs(out_dir) if r["study"] == args.study and r.get("history")]
+    runs = [r for r in runs_for_study(tracking.load_runs(out_dir), args.study) if r.get("history")]
     if not runs:
         raise SystemExit(f"No logged runs with history for study {args.study!r}.")
+    factor = study_factor(args.study)
+    labels = [f"{factor}={tracking.get_by_path(r['config'], factor)}" for r in runs] if factor else None
     path = out_dir / "curves" / f"study_{args.study}_{args.metric}.png"
-    plot_study(runs, metric=args.metric, title=f"{args.study}: {args.metric}", save_path=path)
+    plot_study(runs, metric=args.metric, title=f"{args.study}: {args.metric}", save_path=path, labels=labels)
     print(f"{len(runs)} runs -> {path}")
 
 
 def cmd_summary(args: argparse.Namespace) -> None:
-    """Print (and save) the mean ± std of the validation metrics over seeds."""
+    """Print (and save) the mean ± std of the validation metrics over seeds.
+
+    With ``--study``, also names the value of the factor with the highest mean
+    validation macro-F1 (the selection rule of the tuning plan).
+    """
     out_dir = tracking.experiments_dir(load_config(args.config))
     table = tracking.build_log(out_dir)
     if args.study:
-        table = table[table["study"] == args.study]
+        table = study_table(out_dir, args.study, study_factor(args.study))
     if table.empty:
         raise SystemExit("No matching runs logged yet.")
     summary = tracking.seed_summary(table)
@@ -256,7 +300,62 @@ def cmd_summary(args: argparse.Namespace) -> None:
     summary.to_csv(path, index=False)
     readable = [c for c in summary.columns if not c.endswith(("_mean", "_std")) and c != "setup_hash"]
     print(summary[readable].to_string(index=False))
+    if args.study and "val_macro_f1_mean" in summary and summary["val_macro_f1_mean"].notna().any():
+        best = summary.loc[summary["val_macro_f1_mean"].idxmax()]
+        print(f"best by validation macro-F1: {best.get('factor_value', '')} ({best['val_macro_f1']})")
     print(f"-> {path}")
+
+
+def _date_from_run_id(run_id: str) -> str | None:
+    """Turn a timestamp such as ``20261211T172113Z`` inside a run ID into ISO format."""
+    match = re.search(r"(\d{8})T(\d{6})", run_id)
+    if not match:
+        return None
+    day, time_ = match.groups()
+    return f"{day[:4]}-{day[4:6]}-{day[6:]}T{time_[:2]}:{time_[2:4]}:{time_[4:]}"
+
+
+def cmd_import(args: argparse.Namespace) -> None:
+    """Add a run that was recorded outside the tracker to the experiment log.
+
+    Takes the per-epoch history CSV (one ``epoch`` column plus Keras metric
+    columns), the resolved config of the run and, optionally, a JSON file
+    with ``run_id``, ``commit`` and ``train_command_wall_seconds``. The run
+    keeps its original ID, date and commit.
+    """
+    with open(resolve_path(args.config), encoding="utf-8") as f:
+        config = yaml.safe_load(f)
+    history_frame = pd.read_csv(resolve_path(args.history))
+    history = {c: history_frame[c].tolist() for c in history_frame.columns if c != "epoch"}
+
+    info = {}
+    if args.info:
+        with open(resolve_path(args.info), encoding="utf-8") as f:
+            info = json.load(f)
+    run_id = info.get("run_id")
+    params = {}
+    if args.params_total is not None:
+        params["total"] = args.params_total
+    if args.params_trainable is not None:
+        params["trainable"] = args.params_trainable
+    if params.get("total") is not None and params.get("trainable") is not None:
+        params["non_trainable"] = params["total"] - params["trainable"]
+
+    record = tracking.log_run(
+        config,
+        history=history,
+        params=params,
+        train_time_s=info.get("train_command_wall_seconds"),
+        study=args.study or "",
+        config_file=args.config,
+        author=args.author,
+        notes=args.notes,
+        run_id=run_id,
+        date=_date_from_run_id(run_id) if run_id else None,
+        git_commit=info.get("commit", "")[:7] or None,
+        environment={"gpu": args.gpu or "unknown", "imported": True},
+    )
+    print(f"imported {record['run_id']} -> {tracking.experiments_dir(config) / 'runs'}")
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
@@ -275,9 +374,21 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     run.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE", help="Overrides for every run.")
     run.add_argument("--author", default=None, help="Who runs it (default: $EXPERIMENT_AUTHOR or git user).")
     run.add_argument("--notes", default="", help="Remark stored in the log.")
-    run.add_argument("--skip-existing", action="store_true", help="Skip runs that are already logged.")
+    run.add_argument("--retrain", action="store_true", help="Train even if the same setup and seed is logged.")
     run.add_argument("--dry-run", action="store_true", help="Only print the planned runs.")
     run.set_defaults(func=cmd_run)
+
+    imp = sub.add_parser("import", help="Add a run recorded outside the tracker to the log.")
+    imp.add_argument("--history", required=True, help="Per-epoch history CSV (epoch + metric columns).")
+    imp.add_argument("--config", required=True, help="The run's fully resolved config YAML.")
+    imp.add_argument("--info", default=None, help="JSON with run_id, commit, train_command_wall_seconds.")
+    imp.add_argument("--author", default=None, help="Who made the run.")
+    imp.add_argument("--study", default="", help="Study the run belongs to, if any.")
+    imp.add_argument("--params-total", type=int, default=None, help="Total parameter count.")
+    imp.add_argument("--params-trainable", type=int, default=None, help="Trainable parameter count.")
+    imp.add_argument("--gpu", default=None, help="GPU the run used, if known.")
+    imp.add_argument("--notes", default="", help="Remark stored in the log.")
+    imp.set_defaults(func=cmd_import)
 
     for name, func, help_text in (
         ("log", cmd_log, "Rebuild experiments/experiment_log.csv."),

@@ -15,6 +15,7 @@ from typing import Sequence
 
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.ticker import MaxNLocator
 
 #: Relative rise of the validation loss above its minimum that counts as overfitting.
 OVERFIT_RISE = 0.10
@@ -111,6 +112,7 @@ def plot_learning_curves(
             ax.plot(epochs, history[f"val_{metric}"], label="validation", color="tab:orange")
         ax.axvline(best, color="gray", linestyle="--", linewidth=1, label=f"best epoch ({best})")
         ax.set_xlabel("epoch")
+        ax.xaxis.set_major_locator(MaxNLocator(integer=True))
         ax.set_ylabel(metric)
         ax.grid(alpha=0.3)
         ax.legend()
@@ -125,28 +127,37 @@ def plot_study(
     metric: str = "val_loss",
     title: str = "",
     save_path: str | Path | None = None,
+    labels: Sequence[str] | None = None,
 ) -> plt.Figure:
     """Overlay one metric for several runs, e.g. the 3 learning rates of a study.
 
     Args:
         runs: Run records from :func:`src.tracking.load_runs`; each needs a
-            ``history`` and is labelled by its ``factor_value`` (or run ID).
+            ``history``.
         metric: History key to plot, e.g. ``"val_loss"`` or ``"val_macro_f1"``.
         title: Figure title.
         save_path: If given, the figure is saved there (PNG) and closed.
+        labels: One legend label per run, e.g. ``"train.learning_rate=0.01"``;
+            by default the run's ``factor=factor_value`` (or its run ID).
 
     Returns:
         The Matplotlib figure.
     """
     fig, ax = plt.subplots(figsize=(7, 4.5))
-    for run in runs:
+    for i, run in enumerate(runs):
         values = run["history"].get(metric)
         if not values:
             continue
-        label = f"{run.get('factor')}={run.get('factor_value')}" if run.get("factor") else run["run_id"]
+        if labels is not None:
+            label = labels[i]
+        elif run.get("factor"):
+            label = f"{run['factor']}={run.get('factor_value')}"
+        else:
+            label = run["run_id"]
         label += f" (seed {run['seed']})"
         ax.plot(np.arange(1, len(values) + 1), values, label=label)
     ax.set_xlabel("epoch")
+    ax.xaxis.set_major_locator(MaxNLocator(integer=True))
     ax.set_ylabel(metric)
     ax.set_title(title)
     ax.grid(alpha=0.3)

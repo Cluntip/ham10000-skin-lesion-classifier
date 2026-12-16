@@ -2,9 +2,10 @@
 
 import pandas as pd
 import pytest
+import yaml
 
 from src.config import CONFIG_DIR, load_config
-from src.experiments import check_one_factor, load_studies, main, run_one
+from src.experiments import check_one_factor, load_studies, main, run_one, study_table
 from src.tracking import get_by_path
 
 FAKE_HISTORY = {
@@ -71,13 +72,71 @@ def test_dry_run_lists_the_plan(capsys):
     assert "lr_1e-2.yaml" in lines[0]
 
 
-def test_run_one_logs_and_skip_existing(config_file, tmp_path):
-    record = run_one(config_file, seed=42, study="demo", author="Amr", train_fn=fake_train)
-    assert record["study"] == "demo" and record["seed"] == 42
-    assert run_one(config_file, seed=42, study="demo", skip_existing=True, train_fn=fake_train) is None
-    assert run_one(config_file, seed=43, study="demo", skip_existing=True, train_fn=fake_train) is not None
+class CountingTrain:
+    """fake_train that counts how often it is called."""
+
+    def __init__(self):
+        self.calls = 0
+
+    def __call__(self, config):
+        self.calls += 1
+        return fake_train(config)
+
+
+def test_run_one_reuses_an_identical_run(config_file, tmp_path):
+    train = CountingTrain()
+    first = run_one(config_file, seed=42, study="demo", author="Amr", train_fn=train)
+    assert first["study"] == "demo" and first["seed"] == 42
+
+    again = run_one(config_file, seed=42, study="demo", train_fn=train)
+    assert again["run_id"] == first["run_id"] and train.calls == 1  # reused, not retrained
+
+    run_one(config_file, seed=43, study="demo", train_fn=train)  # new seed: trained
+    run_one(config_file, seed=42, study="demo", retrain=True, train_fn=train)  # forced
+    assert train.calls == 3
     table = pd.read_csv(tmp_path / "experiments" / "experiment_log.csv")
-    assert sorted(table["seed"]) == [42, 43]
+    assert sorted(table["seed"]) == [42, 42, 43]
+
+
+def test_reference_run_is_shared_between_studies(config_file, tmp_path, capsys):
+    train = CountingTrain()
+    run_one(config_file, seed=42, study="learning_rate", factor="train.learning_rate", train_fn=train)
+    run_one(config_file, seed=42, study="batch_size", factor="train.batch_size", train_fn=train)
+    assert train.calls == 1
+
+    out_dir = tmp_path / "experiments"
+    row = pd.read_csv(out_dir / "experiment_log.csv").iloc[0]
+    assert row["study"] == "learning_rate;batch_size"
+
+    table = study_table(out_dir, "batch_size", "train.batch_size")
+    assert list(table["factor_value"]) == [32] and list(table["study"]) == ["batch_size"]
+
+    main(["plot", "--config", str(config_file), "--study", "batch_size"])
+    main(["summary", "--config", str(config_file), "--study", "batch_size"])
+    assert (out_dir / "curves" / "study_batch_size_val_loss.png").exists()
+    assert "best by validation macro-F1: 32" in capsys.readouterr().out
+
+
+def test_import_keeps_the_original_run(tmp_path):
+    folder = tmp_path / "model_b"
+    folder.mkdir()
+    pd.DataFrame({"epoch": [1, 2, 3], **FAKE_HISTORY}).to_csv(folder / "history.csv", index=False)
+    (folder / "run_info.json").write_text(
+        '{"run_id": "resnet50_frozen_seed42_20261211T172113Z", "commit": "7ca9e6e46bcb", '
+        '"train_command_wall_seconds": 2447.5}'
+    )
+    config = load_config("configs/base.yaml", ["model.name=resnet50_frozen", f"paths.experiments_dir={tmp_path / 'exp'}"])
+    (folder / "config.yaml").write_text(yaml.safe_dump(config))
+
+    main(["import", "--history", str(folder / "history.csv"), "--info", str(folder / "run_info.json"),
+          "--config", str(folder / "config.yaml"), "--author", "Marwan", "--params-total", "23850887",
+          "--params-trainable", "263175", "--gpu", "Tesla T4"])
+
+    row = pd.read_csv(tmp_path / "exp" / "experiment_log.csv").iloc[0]
+    assert row["run_id"] == "resnet50_frozen_seed42_20261211T172113Z"
+    assert row["date"] == "2026-12-11T17:21:13" and row["git_commit"] == "7ca9e6e"
+    assert row["author"] == "Marwan" and row["train_time_s"] == 2447.5 and row["gpu"] == "Tesla T4"
+    assert row["params_trainable"] == 263175 and row["best_epoch"] == 2
 
 
 def test_log_plot_and_summary_commands(config_file, tmp_path, capsys):
