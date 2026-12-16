@@ -38,7 +38,7 @@ All studies start from `configs/base.yaml`:
 
 Each study varies **one** config key (its *factor*) and keeps everything else equal to the reference, so any change in the results can be attributed to that factor. The runner enforces this rule: before training, `check_one_factor` compares every config of the study with the first one and stops if any key other than the factor differs.
 
-Every study includes `base.yaml` itself, so each study has its own reference run. With the same seed and deterministic ops (`set_seed`), the repeated reference runs should give the same result, which is a free reproducibility check.
+Every study includes `base.yaml` itself as its middle value. The reference run is trained **once** and shared by the three studies: before training, the runner looks for a logged run with the same setup and seed and reuses it (`--retrain` forces a new run).
 
 ## 4. Tuning studies
 
@@ -49,13 +49,13 @@ Every study includes `base.yaml` itself, so each study has its own reference run
 | Optimizer | `train.optimizer` | SGD, SGD + momentum 0.9, **Adam** | The three optimizers the spec requires (section 3.4). Momentum smooths SGD's updates; Adam adapts the step size per parameter. |
 | Architecture factor | to be agreed with the Model Architect | 3 values | Required by spec 3.5: for example the number of filters of the custom CNN, or the units of the classifier head. |
 
-Bold = reference value. Runs per study: 3 configs × 1 seed.
+Bold = reference value. 3 configs per study × 1 seed, with the reference shared: **7 runs** in total.
 
 **Expected interaction.** All optimizers use the reference learning rate (0.001), because only one factor changes at a time. Plain SGD usually needs a larger learning rate than Adam, so it may look slow here. That is a finding to explain in the report, not a reason to change the protocol.
 
 **Which model is tuned.** The studies run on the reference model in `base.yaml` (Model A). If the final model is Model B or C, the learning-rate study is repeated on it (`--set model.name=resnet50_finetune`), because fine-tuning a pretrained network needs a much smaller learning rate than training from scratch.
 
-**Compute budget.** The spec limits one run to 30 minutes on a free Colab GPU, so the three studies (9 runs) take at most about 4.5 GPU-hours. They can be split across sessions: `--skip-existing` resumes a study after a disconnect without repeating finished runs.
+**Compute budget.** The spec limits one run to 30 minutes on a free Colab GPU, so the three studies (7 runs) take at most about 3.5 GPU-hours. They can be split across sessions: finished runs are reused, so running a study again after a disconnect only trains what is missing (keep `experiments/` on Google Drive, `USE_DRIVE = True` in `notebooks/05_tuning_studies.ipynb`).
 
 ## 5. Selection rule
 
@@ -103,6 +103,6 @@ The summary reports the mean ± sample standard deviation (`ddof=1`) of every va
 |---|---|---|
 | 1 (Week 9) | Log schema, run IDs, timer, parameter counting, tuning plan | ✅ done |
 | 2 (Week 10) | `src/tracking.py`, `src/curves.py`, `src/experiments.py` with the one-factor check, study configs, logging in `src/train.py`, unit tests | ✅ done |
-| 3 (Weeks 11–12) | Run the learning-rate, batch-size and optimizer studies as soon as Model A trains end to end; first learning curves | waiting for Model A in `src/models.py` |
-| 4 (Week 13) | Finish the studies and the architecture factor, choose the values on validation, support the 3-seed final run, write report section 5 | |
+| 3 (Weeks 11–12) | Reuse one reference run across studies, record versions/GPU per run, import Model B's run into the log, Colab notebook `05_tuning_studies.ipynb` | ✅ done; Model A builder merged (PR #5) |
+| 4 (Week 13) | Run the 7 study runs on a Colab GPU, interpret the curves, choose the values on validation, architecture factor (owner to agree), support the 3-seed final run, write report section 5 | in progress |
 | Week 14 | Present the experiments section | |
