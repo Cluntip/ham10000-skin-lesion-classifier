@@ -2,6 +2,8 @@
 
 Work package 5, Experimentation Engineer (Amr). Spec sections 3.4 (optimizer from evidence) and 3.5 (experiment tracking, hyperparameter tuning, ablations, reporting).
 
+**Results of the three studies:** [`tuning_results.md`](tuning_results.md).
+
 ## 1. Scope
 
 | Deliverable | Where |
@@ -106,5 +108,6 @@ The summary reports the mean ± sample standard deviation (`ddof=1`) of every va
 | 1 (Week 9) | Log schema, run IDs, timer, parameter counting, tuning plan | ✅ done |
 | 2 (Week 10) | `src/tracking.py`, `src/curves.py`, `src/experiments.py` with the one-factor check, study configs, logging in `src/train.py`, unit tests | ✅ done |
 | 3 (Weeks 11–12) | Reuse one reference run across studies, record versions/GPU per run, import Model B's run into the log, Colab notebook `05_tuning_studies.ipynb` | ✅ done; Model A builder merged (PR #5) |
-| 4 (Week 13) | Run the 7 study runs on a Colab GPU, interpret the curves, choose the values on validation, architecture factor (owner to agree), support the 3-seed final run, write report section 5 | in progress |
+| 4 (Week 13) | Run the 7 study runs on a Colab GPU, interpret the curves, choose the values on validation, write report section 5 | ✅ done 16 Dec: results in [`tuning_results.md`](tuning_results.md) |
+| 4 (Week 13) | Architecture factor (owner to agree), support the 3-seed final run | open |
 | Week 14 | Present the experiments section | |

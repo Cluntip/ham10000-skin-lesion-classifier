@@ -1,0 +1,4 @@
+study,factor_value,setup_hash,model,n_seeds,seeds,val_macro_f1_mean,val_macro_f1_std,val_macro_f1,val_accuracy_mean,val_accuracy_std,val_accuracy,val_loss_mean,val_loss_std,val_loss
+optimizer,adam,946960686f,custom_cnn,1,42,0.2615557610988617,,0.262,0.46271637082099915,,0.463,1.2352166175842285,,1.235
+optimizer,sgd,212a0119f5,custom_cnn,1,42,0.13762371242046356,,0.138,0.42876166105270386,,0.429,1.9335771799087524,,1.934
+optimizer,sgd_momentum,52d7f28767,custom_cnn,1,42,0.14345164597034454,,0.143,0.4314247667789459,,0.431,1.6172394752502441,,1.617
