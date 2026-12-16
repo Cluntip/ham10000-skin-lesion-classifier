@@ -24,6 +24,13 @@ def test_val_loss_rise_without_falling_train_loss_is_not_overfitting():
     assert diagnose_fit(noisy) == "good fit"
 
 
+def test_flat_training_loss_did_not_learn():
+    # learning rate 0.01 on Model A: the loss stays at ln(7) = 1.946 (chance)
+    history = {"loss": [1.956, 1.945, 1.947, 1.944, 1.946, 1.945],
+               "val_loss": [1.947, 1.952, 1.940, 1.949, 1.951, 1.944]}
+    assert diagnose_fit(history) == "underfitting / did not learn"
+
+
 def test_stopped_while_still_learning_is_underfitting():
     # Model A's first real run: val_loss noisy, training loss still falling, val macro-F1 still rising
     history = {

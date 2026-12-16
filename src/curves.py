@@ -48,6 +48,10 @@ def diagnose_fit(
 
     The rules, applied in this order:
 
+    0. **underfitting / did not learn**: the training loss never fell more
+       than ``still_learning_drop`` (5 %) below its first-epoch value, so the
+       model stayed near chance (learning rate too high or too low, or an
+       unstable setup).
     1. **underfitting / not converged**: the validation loss is still at its
        lowest on the last epoch, so the model was still improving when
        training stopped (train longer, raise the learning rate or add capacity).
@@ -74,13 +78,17 @@ def diagnose_fit(
             best epoch that counts as "still learning".
 
     Returns:
-        One of ``"overfitting"``, ``"underfitting / not converged"``,
-        ``"good fit"``, or ``"n/a"`` when there is no validation loss.
+        One of ``"overfitting"``, ``"underfitting / did not learn"``,
+        ``"underfitting / not converged"``, ``"good fit"``, or ``"n/a"`` when
+        there is no validation loss.
     """
     val_loss = history.get("val_loss")
     train_loss = history.get("loss")
     if not val_loss or not train_loss:
         return "n/a"
+
+    if (train_loss[0] - min(train_loss)) / abs(train_loss[0]) < still_learning_drop:
+        return "underfitting / did not learn"
 
     best = best_epoch_index(history)
     if best == len(val_loss) - 1:

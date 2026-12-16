@@ -72,6 +72,7 @@ Each run also gets a first label in the log (`src/curves.py`, `diagnose_fit`):
 
 | Label | Rule | Typical remedy |
 |---|---|---|
+| underfitting / did not learn | training loss never fell more than 5 % below its first-epoch value (stays near chance) | change the learning rate, batch size or optimizer; check for an unstable setup |
 | underfitting / not converged | validation loss still at its minimum on the last epoch | train longer, larger learning rate, more capacity |
 | underfitting / not converged | after the best epoch the training loss fell by more than 5 % and the validation macro-F1 did not drop: the model was still learning and early stopping reacted to a noisy validation loss | more patience, early stopping on validation macro-F1, larger learning rate |
 | overfitting | after the best epoch, validation loss rose by more than 10 % while training loss kept falling | more dropout / augmentation, earlier stopping, smaller model |

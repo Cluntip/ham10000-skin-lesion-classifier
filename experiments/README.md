@@ -53,7 +53,7 @@ python -m src.experiments log
 | `gpu` | GPU the run used (all package versions are in the run record's `environment`) |
 | `params_total`, `params_trainable` | parameter counts (same as `model.summary()`) |
 | `train_*`, `val_*` | loss, accuracy and macro-F1 **at the best epoch** (the weights early stopping restores) |
-| `fit_diagnosis` | `overfitting`, `underfitting / not converged` or `good fit` (rules in `src/curves.py`) |
+| `fit_diagnosis` | `overfitting`, `underfitting / did not learn`, `underfitting / not converged` or `good fit` (rules in `src/curves.py`) |
 | `generalization_gap` | validation loss minus training loss at the best epoch |
 | `setup_hash` | fingerprint of the config without name and seed: same hash = same setup, different seed |
 | `config_file`, `git_commit` | how to reproduce the run (`+dirty` = uncommitted changes) |
