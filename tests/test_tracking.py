@@ -13,8 +13,10 @@ from src.tracking import (
     count_params,
     flatten,
     get_author,
+    get_environment,
     log_run,
     make_run_id,
+    record_studies,
     seed_summary,
     setup_hash,
     summarise_history,
@@ -65,6 +67,23 @@ def test_setup_hash_ignores_name_and_seed_only(config):
     other_lr["paths"] = config["paths"]
     assert setup_hash(config) == setup_hash(other_seed)
     assert setup_hash(config) != setup_hash(other_lr)
+
+
+def test_setup_hash_ignores_folders(config):
+    moved = load_config("configs/base.yaml", ["paths.experiments_dir=/content/drive/x", "data.raw_dir=/content/raw"])
+    assert setup_hash(config) == setup_hash(moved)
+
+
+def test_environment_lists_versions_and_gpu():
+    environment = get_environment()
+    assert environment["python"].count(".") == 2
+    assert {"tensorflow", "keras", "numpy", "gpu"} <= set(environment)
+
+
+def test_old_records_without_studies_field():
+    assert record_studies({"study": "lr"}) == ["lr"]
+    assert record_studies({"study": ""}) == []
+    assert record_studies({"study": "lr", "studies": ["lr", "bs"]}) == ["lr", "bs"]
 
 
 def test_summary_uses_best_validation_epoch():

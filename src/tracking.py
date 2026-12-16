@@ -24,10 +24,12 @@ import getpass
 import hashlib
 import json
 import os
+import platform
 import re
 import subprocess
 import time
 from datetime import datetime
+from importlib import metadata
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -42,7 +44,7 @@ from src.curves import best_epoch_index, diagnose_fit, plot_learning_curves
 LOG_COLUMNS = [
     "run_id", "date", "author", "study", "factor", "factor_value", "model", "seed",
     "optimizer", "learning_rate", "batch_size", "epochs_trained", "best_epoch",
-    "train_time_s", "params_total", "params_trainable",
+    "train_time_s", "gpu", "params_total", "params_trainable",
     "fit_diagnosis", "generalization_gap", "setup_hash", "config_file", "git_commit",
     "hyperparameters", "notes",
 ]
@@ -125,11 +127,15 @@ def get_by_path(config: dict, dotted_key: str) -> Any:
 
 
 def setup_hash(config: dict) -> str:
-    """Fingerprint of a training setup that ignores the run's name and seed.
+    """Fingerprint of a training setup that ignores the run's name, seed and folders.
 
     Two runs with the same ``setup_hash`` used the same data, model and
     hyperparameters, so they differ only in their seed. This groups the
-    3-seed runs of one configuration for the mean ± std table.
+    3-seed runs of one configuration for the mean ± std table, and lets the
+    runner reuse a finished run instead of training the same setup twice.
+    Folder locations (``paths``, ``data.raw_dir``, ``data.processed_dir``)
+    are ignored because they do not change the training, so a run made on
+    Colab matches the same setup run locally.
 
     Args:
         config: The full configuration of the run.
@@ -140,6 +146,9 @@ def setup_hash(config: dict) -> str:
     config = copy.deepcopy(config)
     for key in ("name", "seed", "study"):
         config.get("experiment", {}).pop(key, None)
+    config.pop("paths", None)
+    for key in ("raw_dir", "processed_dir"):
+        config.get("data", {}).pop(key, None)
     text = json.dumps(config, sort_keys=True, default=str)
     return hashlib.sha1(text.encode("utf-8")).hexdigest()[:10]
 
@@ -178,6 +187,35 @@ def get_git_commit() -> str:
         return "unknown"
     dirty = _git("status", "--porcelain", "--untracked-files=no")
     return f"{commit}+dirty" if dirty else commit
+
+
+def get_environment() -> dict:
+    """Return the Python and package versions and the GPU a run used.
+
+    Package versions are read from the installed metadata, so TensorFlow is
+    not imported. The GPU name comes from ``nvidia-smi`` (``"none"`` on a
+    CPU-only machine). Stored with every run so that results can be
+    reproduced with the same versions.
+
+    Returns:
+        For example ``{"python": "3.13.18", "tensorflow": "2.21.0", ..., "gpu": "Tesla T4"}``.
+    """
+    environment = {"python": platform.python_version()}
+    for package in ("tensorflow", "keras", "numpy", "pandas", "scikit-learn"):
+        try:
+            environment[package] = metadata.version(package)
+        except metadata.PackageNotFoundError:
+            environment[package] = None
+    try:
+        result = subprocess.run(
+            ["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"],
+            capture_output=True, text=True, timeout=10, check=True,
+        )
+        names = result.stdout.strip().splitlines()
+        environment["gpu"] = names[0].strip() if names else "none"
+    except (OSError, subprocess.SubprocessError):
+        environment["gpu"] = "none"
+    return environment
 
 
 def _git(*args: str) -> str:
@@ -249,12 +287,18 @@ def log_run(
     notes: str = "",
     save_curves: bool = True,
     update_log: bool = True,
+    run_id: str | None = None,
+    date: str | None = None,
+    git_commit: str | None = None,
+    environment: dict | None = None,
 ) -> dict:
     """Save one run as ``experiments/runs/<run_id>.json`` and refresh the log.
 
     Works for Keras runs (pass ``history`` and ``model``) and for baselines
     that have no training history (pass ``metrics`` such as
-    ``{"val_macro_f1": 0.41}`` and, if known, ``params``).
+    ``{"val_macro_f1": 0.41}`` and, if known, ``params``). Runs recorded
+    elsewhere can be imported by also passing their original ``run_id``,
+    ``date`` and ``git_commit``.
 
     Args:
         config: The full configuration of the run.
@@ -271,12 +315,16 @@ def log_run(
         notes: Free-text remark.
         save_curves: Save the learning curves to ``experiments/curves/<run_id>.png``.
         update_log: Rebuild ``experiments/experiment_log.csv`` afterwards.
+        run_id: Keep an existing run ID (imports); default: a new one.
+        date: Keep an existing ISO date (imports); default: now.
+        git_commit: Keep an existing commit (imports); default: the current one.
+        environment: Versions and GPU of the run; default: this machine's.
 
     Returns:
         The run record that was written.
     """
     seed = int(config["experiment"]["seed"])
-    run_id = make_run_id(config["experiment"].get("name", "run"), seed)
+    run_id = run_id or make_run_id(config["experiment"].get("name", "run"), seed)
     out_dir = experiments_dir(config)
     runs_dir = out_dir / "runs"
     runs_dir.mkdir(parents=True, exist_ok=True)
@@ -289,18 +337,21 @@ def log_run(
     if model is not None:
         params = count_params(model)
 
+    study = study or config["experiment"].get("study") or ""
     record = {
         "run_id": run_id,
-        "date": datetime.now().isoformat(timespec="seconds"),
+        "date": date or datetime.now().isoformat(timespec="seconds"),
         "author": get_author(author),
-        "study": study or config["experiment"].get("study") or "",
+        "study": study,
+        "studies": [study] if study else [],
         "factor": factor or "",
         "factor_value": get_by_path(config, factor) if factor else "",
         "model": config["model"]["name"],
         "seed": seed,
         "config_file": _relative(config_file) if config_file else "",
         "setup_hash": setup_hash(config),
-        "git_commit": get_git_commit(),
+        "git_commit": git_commit or get_git_commit(),
+        "environment": environment or get_environment(),
         "train_time_s": round(float(train_time_s), 1) if train_time_s is not None else None,
         "params": params or {},
         "summary": summary,
@@ -344,6 +395,57 @@ def load_runs(out_dir: str | os.PathLike) -> list[dict]:
     return sorted(records, key=lambda r: (r["date"], r["run_id"]))
 
 
+def record_studies(record: dict) -> list[str]:
+    """Return the studies a run belongs to (one run can serve several studies).
+
+    The reference configuration, for example, is the middle value of the
+    learning-rate, batch-size and optimizer studies, so its single run is
+    shared by all three. Records written before this field existed fall back
+    to their ``study`` field.
+    """
+    studies = record.get("studies")
+    if studies is None:
+        studies = [record["study"]] if record.get("study") else []
+    return list(studies)
+
+
+def find_run(config: dict) -> dict | None:
+    """Return the logged run with the same setup and seed as ``config``, if any.
+
+    Args:
+        config: A full configuration (its ``paths`` name the experiments folder).
+
+    Returns:
+        The matching run record, or ``None``.
+    """
+    target = (setup_hash(config), int(config["experiment"]["seed"]))
+    for record in load_runs(experiments_dir(config)):
+        if (record["setup_hash"], int(record["seed"])) == target:
+            return record
+    return None
+
+
+def add_study(record: dict, study: str, out_dir: str | os.PathLike) -> dict:
+    """Add ``study`` to an existing run's studies and save the record again.
+
+    Args:
+        record: A run record from :func:`load_runs` or :func:`find_run`.
+        study: The study that reuses the run.
+        out_dir: The experiments folder.
+
+    Returns:
+        The updated record.
+    """
+    studies = record_studies(record)
+    if study and study not in studies:
+        record["studies"] = studies + [study]
+        if not record.get("study"):
+            record["study"] = study
+        with open(Path(out_dir, "runs", f"{record['run_id']}.json"), "w", encoding="utf-8") as f:
+            json.dump(record, f, indent=2, default=str)
+    return record
+
+
 def record_to_row(record: dict) -> dict:
     """Turn one run record into one row of the experiment table."""
     config = record.get("config", {})
@@ -355,9 +457,11 @@ def record_to_row(record: dict) -> dict:
     }
     row = {
         **{key: record.get(key, "") for key in (
-            "run_id", "date", "author", "study", "factor", "factor_value", "model", "seed",
+            "run_id", "date", "author", "factor", "factor_value", "model", "seed",
             "train_time_s", "fit_diagnosis", "setup_hash", "config_file", "git_commit", "notes",
         )},
+        "study": ";".join(record_studies(record)),
+        "gpu": record.get("environment", {}).get("gpu", ""),
         "optimizer": train_cfg.get("optimizer", ""),
         "learning_rate": train_cfg.get("learning_rate", ""),
         "batch_size": train_cfg.get("batch_size", ""),
