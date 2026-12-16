@@ -24,6 +24,18 @@ def test_val_loss_rise_without_falling_train_loss_is_not_overfitting():
     assert diagnose_fit(noisy) == "good fit"
 
 
+def test_stopped_while_still_learning_is_underfitting():
+    # Model A's first real run: val_loss noisy, training loss still falling, val macro-F1 still rising
+    history = {
+        "loss": [1.91, 1.82, 1.80, 1.76, 1.69, 1.66, 1.59, 1.62, 1.57, 1.53, 1.46, 1.47],
+        "val_loss": [1.60, 2.11, 1.40, 2.03, 1.68, 1.38, 1.24, 1.33, 1.32, 1.37, 1.65, 1.29],
+        "val_macro_f1": [0.14, 0.06, 0.16, 0.12, 0.18, 0.24, 0.26, 0.28, 0.26, 0.26, 0.26, 0.32],
+    }
+    assert diagnose_fit(history) == "underfitting / not converged"
+    history["val_macro_f1"][-1] = 0.20  # validation score fell: not "still learning"
+    assert diagnose_fit(history) != "underfitting / not converged"
+
+
 def test_plot_learning_curves_saves_png(tmp_path):
     history = {**OVERFIT, "macro_f1": [0.1, 0.2, 0.3, 0.4, 0.5], "val_macro_f1": [0.1, 0.2, 0.2, 0.2, 0.1]}
     path = tmp_path / "curves" / "run.png"

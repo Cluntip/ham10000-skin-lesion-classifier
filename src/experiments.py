@@ -42,7 +42,7 @@ import yaml
 
 from src import tracking
 from src.config import CONFIG_DIR, load_config, resolve_path
-from src.curves import plot_study
+from src.curves import diagnose_fit, plot_study
 
 #: File that defines the tuning studies.
 STUDIES_FILE = CONFIG_DIR / "studies.yaml"
@@ -259,8 +259,21 @@ def cmd_run(args: argparse.Namespace) -> None:
 
 
 def cmd_log(args: argparse.Namespace) -> None:
-    """Rebuild ``experiments/experiment_log.csv`` from the run records."""
+    """Rebuild ``experiments/experiment_log.csv`` from the run records.
+
+    With ``--relabel``, every run's ``fit_diagnosis`` is first recomputed from
+    its history with the current rules of :func:`src.curves.diagnose_fit`
+    (runs made with older code then use the same rules as new runs).
+    """
     out_dir = tracking.experiments_dir(load_config(args.config))
+    if args.relabel:
+        for record in tracking.load_runs(out_dir):
+            label = diagnose_fit(record["history"]) if record.get("history") else record.get("fit_diagnosis", "n/a")
+            if label != record.get("fit_diagnosis"):
+                print(f"{record['run_id']}: {record.get('fit_diagnosis')} -> {label}")
+                record["fit_diagnosis"] = label
+                with open(out_dir / "runs" / f"{record['run_id']}.json", "w", encoding="utf-8") as f:
+                    json.dump(record, f, indent=2, default=str)
     table = tracking.build_log(out_dir)
     print(f"{len(table)} runs -> {out_dir / 'experiment_log.csv'}")
 
@@ -401,6 +414,8 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
             p.add_argument("--study", required=(name == "plot"), default=None, help="Study name.")
         if name == "plot":
             p.add_argument("--metric", default="val_loss", help="History key, e.g. val_loss or val_macro_f1.")
+        if name == "log":
+            p.add_argument("--relabel", action="store_true", help="Recompute fit_diagnosis with the current rules.")
         p.set_defaults(func=func)
 
     return parser.parse_args(argv)

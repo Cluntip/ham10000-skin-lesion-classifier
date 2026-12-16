@@ -1,5 +1,7 @@
 """Unit tests for src/experiments.py (training is replaced by a fake function)."""
 
+import json
+
 import pandas as pd
 import pytest
 import yaml
@@ -153,3 +155,13 @@ def test_log_plot_and_summary_commands(config_file, tmp_path, capsys):
     assert summary.loc[0, "n_seeds"] == 3
     assert "±" in summary.loc[0, "val_macro_f1"]
     assert "±" in capsys.readouterr().out
+
+
+def test_log_relabel_recomputes_fit_diagnosis(config_file, tmp_path):
+    record = run_one(config_file, seed=42, train_fn=fake_train)
+    path = tmp_path / "experiments" / "runs" / f"{record['run_id']}.json"
+    stored = json.loads(path.read_text())
+    stored["fit_diagnosis"] = "outdated label"
+    path.write_text(json.dumps(stored))
+    main(["log", "--config", str(config_file), "--relabel"])
+    assert json.loads(path.read_text())["fit_diagnosis"] == record["fit_diagnosis"]

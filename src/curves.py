@@ -19,6 +19,7 @@ from matplotlib.ticker import MaxNLocator
 
 #: Relative rise of the validation loss above its minimum that counts as overfitting.
 OVERFIT_RISE = 0.10
+STILL_LEARNING_DROP = 0.05
 
 
 def best_epoch_index(history: dict) -> int:
@@ -38,18 +39,28 @@ def best_epoch_index(history: dict) -> int:
     return len(history["loss"]) - 1
 
 
-def diagnose_fit(history: dict, overfit_rise: float = OVERFIT_RISE) -> str:
+def diagnose_fit(
+    history: dict,
+    overfit_rise: float = OVERFIT_RISE,
+    still_learning_drop: float = STILL_LEARNING_DROP,
+) -> str:
     """Label a training run as overfitting, underfitting or a good fit.
 
-    The rules, applied to the loss curves:
+    The rules, applied in this order:
 
     1. **underfitting / not converged**: the validation loss is still at its
        lowest on the last epoch, so the model was still improving when
        training stopped (train longer, raise the learning rate or add capacity).
-    2. **overfitting**: after the best epoch the validation loss rose by more
+    2. **underfitting / not converged**: after the best epoch the training
+       loss fell by more than ``still_learning_drop`` (5 %) and the validation
+       score (macro-F1, else accuracy) did not drop. The model was still
+       learning; early stopping reacted to a noisy validation loss. (With
+       class weights the training loss is weighted and the validation loss is
+       not, so the two losses are not compared directly.)
+    3. **overfitting**: after the best epoch the validation loss rose by more
        than ``overfit_rise`` (10 % by default) while the training loss kept
        falling, so the model memorises the training set.
-    3. **good fit**: otherwise. The validation loss levelled off and early
+    4. **good fit**: otherwise. The validation loss levelled off and early
        stopping ended the run near its minimum.
 
     This is a first label for the experiment table; the curves are still
@@ -59,6 +70,8 @@ def diagnose_fit(history: dict, overfit_rise: float = OVERFIT_RISE) -> str:
         history: A Keras history dictionary with ``loss`` and ``val_loss``.
         overfit_rise: Relative rise of ``val_loss`` above its minimum that
             counts as overfitting.
+        still_learning_drop: Relative fall of the training loss after the
+            best epoch that counts as "still learning".
 
     Returns:
         One of ``"overfitting"``, ``"underfitting / not converged"``,
@@ -71,6 +84,11 @@ def diagnose_fit(history: dict, overfit_rise: float = OVERFIT_RISE) -> str:
 
     best = best_epoch_index(history)
     if best == len(val_loss) - 1:
+        return "underfitting / not converged"
+
+    train_drop = (train_loss[best] - train_loss[-1]) / abs(train_loss[best])
+    score = next((history[k] for k in ("val_macro_f1", "val_accuracy") if history.get(k)), None)
+    if score is not None and train_drop > still_learning_drop and score[-1] >= score[best]:
         return "underfitting / not converged"
 
     rise = (val_loss[-1] - val_loss[best]) / abs(val_loss[best])

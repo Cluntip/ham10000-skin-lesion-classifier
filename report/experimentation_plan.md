@@ -73,10 +73,11 @@ Each run also gets a first label in the log (`src/curves.py`, `diagnose_fit`):
 | Label | Rule | Typical remedy |
 |---|---|---|
 | underfitting / not converged | validation loss still at its minimum on the last epoch | train longer, larger learning rate, more capacity |
+| underfitting / not converged | after the best epoch the training loss fell by more than 5 % and the validation macro-F1 did not drop: the model was still learning and early stopping reacted to a noisy validation loss | more patience, early stopping on validation macro-F1, larger learning rate |
 | overfitting | after the best epoch, validation loss rose by more than 10 % while training loss kept falling | more dropout / augmentation, earlier stopping, smaller model |
 | good fit | otherwise | — |
 
-The label is a starting point. The important curves are still inspected and discussed in the report.
+The label is a starting point. The important curves are still inspected and discussed in the report. The rules are applied in the order of the table. Training and validation *losses* are not compared directly: with class weights the training loss is weighted and the validation loss is not.
 
 ## 7. Final result over three seeds
 
