@@ -42,7 +42,7 @@ import yaml
 
 from src import tracking
 from src.config import CONFIG_DIR, load_config, resolve_path
-from src.curves import diagnose_fit, plot_study
+from src.curves import diagnose_fit, plot_learning_curves, plot_study
 
 #: File that defines the tuning studies.
 STUDIES_FILE = CONFIG_DIR / "studies.yaml"
@@ -123,7 +123,8 @@ def study_table(out_dir: str | Path, study: str, factor: str | None = None) -> p
         factor: Dotted config key the study varies (``None`` for a plain group).
 
     Returns:
-        One row per run of the study.
+        One row per run of the study, ordered by the factor's value (numbers
+        ascending, text alphabetically).
     """
     rows = []
     for record in runs_for_study(tracking.load_runs(out_dir), study):
@@ -133,7 +134,15 @@ def study_table(out_dir: str | Path, study: str, factor: str | None = None) -> p
             row["factor"] = factor
             row["factor_value"] = tracking.get_by_path(record["config"], factor)
         rows.append(row)
+    if factor:
+        rows.sort(key=lambda row: _value_key(row["factor_value"]))
     return pd.DataFrame(rows)
+
+
+def _value_key(value: object) -> tuple:
+    """Sort key that orders numbers numerically and puts any text after them."""
+    is_number = isinstance(value, (int, float)) and not isinstance(value, bool)
+    return (not is_number, value if is_number else 0, str(value))
 
 
 def run_one(
@@ -263,7 +272,9 @@ def cmd_log(args: argparse.Namespace) -> None:
 
     With ``--relabel``, every run's ``fit_diagnosis`` is first recomputed from
     its history with the current rules of :func:`src.curves.diagnose_fit`
-    (runs made with older code then use the same rules as new runs).
+    (runs made with older code then use the same rules as new runs). The
+    learning-curve figure of a relabelled run is redrawn too, because its
+    title shows the label.
     """
     out_dir = tracking.experiments_dir(load_config(args.config))
     if args.relabel:
@@ -274,6 +285,10 @@ def cmd_log(args: argparse.Namespace) -> None:
                 record["fit_diagnosis"] = label
                 with open(out_dir / "runs" / f"{record['run_id']}.json", "w", encoding="utf-8") as f:
                     json.dump(record, f, indent=2, default=str)
+                if record["history"].get("loss"):
+                    plot_learning_curves(
+                        record["history"], title=record["run_id"], save_path=out_dir / "curves" / f"{record['run_id']}.png"
+                    )
     table = tracking.build_log(out_dir)
     print(f"{len(table)} runs -> {out_dir / 'experiment_log.csv'}")
 

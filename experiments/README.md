@@ -56,7 +56,7 @@ python -m src.experiments log
 | `fit_diagnosis` | `overfitting`, `underfitting / did not learn`, `underfitting / not converged` or `good fit` (rules in `src/curves.py`) |
 | `generalization_gap` | validation loss minus training loss at the best epoch |
 | `setup_hash` | fingerprint of the config without name and seed: same hash = same setup, different seed |
-| `config_file`, `git_commit` | how to reproduce the run (`+dirty` = uncommitted changes) |
+| `config_file`, `git_commit` | how to reproduce the run (`+dirty` = uncommitted changes outside `experiments/`) |
 | `hyperparameters` | all model / training settings as JSON |
 | `notes` | free-text remark |
 

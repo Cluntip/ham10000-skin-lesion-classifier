@@ -178,6 +178,10 @@ def get_author(explicit: str | None = None) -> str:
 def get_git_commit() -> str:
     """Return the current short commit hash, with ``+dirty`` if tracked files changed.
 
+    Changes inside ``experiments/`` are ignored: the runner itself rewrites
+    ``experiment_log.csv`` after every run, so counting it would mark every
+    run after the first one of a session as dirty.
+
     Returns:
         For example ``"70b2bfb"`` or ``"70b2bfb+dirty"``, or ``"unknown"``
         outside a git checkout.
@@ -185,7 +189,7 @@ def get_git_commit() -> str:
     commit = _git("rev-parse", "--short", "HEAD")
     if not commit:
         return "unknown"
-    dirty = _git("status", "--porcelain", "--untracked-files=no")
+    dirty = _git("status", "--porcelain", "--untracked-files=no", "--", ".", ":(exclude)experiments")
     return f"{commit}+dirty" if dirty else commit
 
 

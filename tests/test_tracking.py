@@ -1,11 +1,14 @@
 """Unit tests for src/tracking.py (no TensorFlow needed: a fake model is used)."""
 
 import json
+import shutil
+import subprocess
 from datetime import datetime
 
 import pandas as pd
 import pytest
 
+from src import tracking
 from src.config import load_config
 from src.tracking import (
     LOG_COLUMNS,
@@ -14,6 +17,7 @@ from src.tracking import (
     flatten,
     get_author,
     get_environment,
+    get_git_commit,
     log_run,
     make_run_id,
     record_studies,
@@ -78,6 +82,26 @@ def test_environment_lists_versions_and_gpu():
     environment = get_environment()
     assert environment["python"].count(".") == 2
     assert {"tensorflow", "keras", "numpy", "gpu"} <= set(environment)
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="git not installed")
+def test_git_commit_ignores_experiment_outputs(tmp_path, monkeypatch):
+    def git(*args):
+        subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True)
+
+    (tmp_path / "src").mkdir()
+    (tmp_path / "experiments").mkdir()
+    (tmp_path / "src" / "model.py").write_text("x = 1\n")
+    (tmp_path / "experiments" / "experiment_log.csv").write_text("run_id\n")
+    git("init", "-q")
+    git("add", ".")
+    git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "init")
+    monkeypatch.setattr(tracking, "PROJECT_ROOT", tmp_path)
+
+    (tmp_path / "experiments" / "experiment_log.csv").write_text("run_id\nabc\n")
+    assert not get_git_commit().endswith("+dirty")  # the runner's own log changed
+    (tmp_path / "src" / "model.py").write_text("x = 2\n")
+    assert get_git_commit().endswith("+dirty")  # code changed
 
 
 def test_old_records_without_studies_field():

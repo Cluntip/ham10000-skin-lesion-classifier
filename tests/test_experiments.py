@@ -163,5 +163,8 @@ def test_log_relabel_recomputes_fit_diagnosis(config_file, tmp_path):
     stored = json.loads(path.read_text())
     stored["fit_diagnosis"] = "outdated label"
     path.write_text(json.dumps(stored))
+    curve = tmp_path / "experiments" / "curves" / f"{record['run_id']}.png"
+    curve.unlink()
     main(["log", "--config", str(config_file), "--relabel"])
     assert json.loads(path.read_text())["fit_diagnosis"] == record["fit_diagnosis"]
+    assert curve.exists()  # redrawn, since its title shows the label
