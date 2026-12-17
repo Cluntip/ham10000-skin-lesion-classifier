@@ -706,8 +706,12 @@ def plot_confusion_grid(evaluations: dict[str, dict], path: str | Path, title: s
     """
     plt = _pyplot()
     n = max(len(evaluations), 1)
-    fig, axes = plt.subplots(1, n, figsize=(5.2 * n, 5), squeeze=False)
-    for ax, (name, m) in zip(axes[0], evaluations.items()):
+    cols = min(n, 3)  # at most 3 per row, so the figure still fits a report page
+    rows = -(-n // cols)
+    fig, axes = plt.subplots(rows, cols, figsize=(5.2 * cols, 5 * rows), squeeze=False)
+    for ax in axes.flat[len(evaluations):]:
+        ax.axis("off")
+    for ax, (name, m) in zip(axes.flat, evaluations.items()):
         cm = np.asarray(m["confusion_matrix"], dtype=float)
         rows = cm.sum(axis=1, keepdims=True)
         norm = np.divide(cm, rows, out=np.zeros_like(cm), where=rows > 0)
