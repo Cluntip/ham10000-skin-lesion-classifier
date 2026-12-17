@@ -29,7 +29,8 @@ All of these come from `src.evaluate.compute_metrics`.
 | Ammar / Marwan (models, training) | Models output a **softmax over the 7 classes in `data.classes` order**. Save the final model with `src.predict.save_artifacts(model, config)`. |
 | Ammar (baselines) | The learned baseline saves its validation probabilities as a `.npy` array of shape `(n_val, 7)` in the row order of the validation split. `python -m src.evaluate --config configs/base.yaml --probs <file>.npy --name logreg_baseline` then produces the same metrics and plots as for the neural models. The majority baseline is built into `evaluate.py` (`--baseline majority`): it uses the training-set class frequencies for every image. |
 | Amr (experiments) | `metrics.json` from each evaluation can be added to the experiment log (to connect with `src/tracking.py` once PR #4 is merged). |
-| Marwan / Ammar (trained models) | Save each trained model as `models/custom_cnn.keras` (A), `models/resnet50_frozen.keras` (B), `models/resnet50_finetune.keras` (C), e.g. `model.save(f"models/{config['model']['name']}.keras")` at the end of `src/train.py`. `notebooks/04_model_evaluation.ipynb` evaluates whichever of these files exist. |
+| Marwan / Ammar (trained models) | `src.train --save-weights` saves `.weights.h5` files. `evaluate.py --weights <file> --config <training config>` rebuilds the architecture with `models.build_model` and loads them. Name them `experiments/checkpoints/<model name>_seed<seed>.weights.h5` (e.g. `resnet50_frozen_seed42.weights.h5`) and share them (Drive), because they are not in git. `notebooks/04_model_evaluation.ipynb` evaluates the ones it finds and can re-train a missing one with its owner's command. |
+| Ammar (final model) | The final model is chosen on **validation** (3 seeds). Then `predict.py --export-weights <w> --config <cfg>` writes `models/final_model.keras` + `inference_config.json`, and `notebooks/06_test_evaluation.ipynb` runs the test split once. The baselines' test probabilities come from `python -m src.baselines --model logreg/mlp --split test`. |
 
 ## 4. Error analysis protocol
 
@@ -72,8 +73,8 @@ All of these come from `src.evaluate.compute_metrics`.
 |---|---|
 | 1 (Week 9) ✅ | This plan; `evaluate.py` (all metrics, plots, error tables) with unit tests; `predict.py` (save/load, prediction, benchmark, warm-up); the Gradio demo; the artefact contract. Everything tested on a Colab T4: all tests pass, and the demo launched with a dummy model. |
 | 2 (Week 10) ✅ (learned baseline pending) | `evaluate.py` connected to Ghada's pipeline. Majority baseline measured on the validation set; logistic-regression baseline measured as soon as Ammar's probabilities exist. Comparison table in `experiments/eval/summary_val.csv`. |
-| 3 (Week 12) 🔄 | Tooling ✅: every evaluation also saves its predictions; `compare_models` puts all models side by side (summary, per-class recall/F1, bar chart, confusion matrices, melanoma ROC); failure categories fixed in `FAILURE_CATEGORIES`; demo `--model-dir`. `notebooks/04_model_evaluation.ipynb` trains a temporary model and runs evaluation, benchmark and demo with it. Waiting for: trained Models A, B and C, to run the same notebook on them. |
-| 4 (Week 13) | One test-set run for the final model and the baselines; error analysis filled in; benchmark numbers; report sections 6 and 7 drafted. |
+| 3 (Week 12) ✅ tooling, 🔄 run | Every evaluation saves its predictions; `compare_models` puts all models side by side; `FAILURE_CATEGORIES`; `--weights` for the team's checkpoints; demo `--model-dir`; `notebooks/04_model_evaluation.ipynb` evaluates the baselines and Models A/B/C on validation. To do: the Colab run with the real checkpoints. |
+| 4 (Week 13) ✅ tooling | Melanoma threshold fix (`threshold_sweep`, `choose_threshold`, `--mel-threshold`), `summarize_seeds` (mean ± std), `predict.py --export-weights`, `notebooks/06_test_evaluation.ipynb` (test split once, final model + baselines, error analysis, benchmark), CI for the tests, report drafts `report/draft_section6_error_analysis.md` and `report/draft_section7_deployment.md`. To do: the one test run once the final model is frozen, then fill in the error analysis. |
 | Week 14 | Live demo, including a failure case. |
 
 ## 7. Baseline results (validation split)
@@ -114,21 +115,17 @@ After each run, `compare_models` refreshes `experiments/eval/comparison_val/` fr
 
 **Failure categories.** The hand-filled `failure_category` column uses exactly these values: `look_alike`, `image_quality`, `rare_class`, `label_noise`, `unusual_pattern` and `other` (`src.evaluate.FAILURE_CATEGORIES`; see section 4). `failure_category_counts` counts them and rejects typos. They are filled in for the final model in Milestone 4.
 
-**Temporary model.** Until Models A, B and C are trained, the notebook trains a frozen EfficientNet-B0 for 3 epochs. It is only a pipeline check, not one of the compared models. It is saved to `models/temporary/` and goes through evaluation, the benchmark and the Gradio demo (`python app/app.py --model-dir models/temporary`).
+**The proposed fix (my experiment).** The most expensive error is a missed melanoma. Instead of always predicting the most probable class, predict `mel` as soon as its probability reaches a threshold *t*. `threshold_sweep` scores *t* = 0.05 … 0.95 on the **validation** probabilities of the best model. `choose_threshold` applies a rule fixed in advance: the highest melanoma recall among the thresholds whose macro-F1 is at most 0.02 below the argmax rule. The chosen *t* is applied to the test split once (`--mel-threshold`), and is never re-chosen on test.
 
-**Pipeline check on Colab (T4, 4 Dec 2026).**
-- `notebooks/04_model_evaluation.ipynb` ran from start to end: 32 tests passed, and Models A/B/C were skipped because they are not trained yet.
-- The temporary model trained for 3 epochs, about 2 min per epoch, and was evaluated on the validation split (1,502 images).
-- The comparison files and the demo were produced. The demo classified a validation melanoma as `mel` (73.8 %) and showed the referral note.
+**Results of the baselines and Models A, B, C.** These come from the Colab run of notebook 04, still to do. The numbers already reported by their owners:
 
-| Model | Macro-F1 | Melanoma recall | Malignant recall | Accuracy | Balanced acc. | Macro AUC |
-|---|---:|---:|---:|---:|---:|---:|
-| Temporary model (frozen EfficientNet-B0, 3 epochs; pipeline check only) | 0.461 | 0.467 | 0.642 | 0.645 | 0.624 | 0.907 |
-| Majority class (always `nv`) | 0.115 | 0.000 | 0.000 | 0.670 | 0.143 | 0.500 |
+| Model (validation) | Macro-F1 | Source |
+|---|---:|---|
+| Majority class | 0.115 | section 7 (this document) |
+| Logistic regression (sklearn, 64 px) | 0.319 | Ammar, `docs/milestone_3.md` |
+| MLP (sklearn, 64 px) | 0.391 | Ammar, `docs/milestone_3.md` |
+| Model A, custom CNN (reference config) | 0.262 | Amr, `report/tuning_results.md` (PR #4) |
+| Model B, frozen ResNet-50 | 0.564 | Marwan, `experiments/model_b/reference/run_info.json` |
+| Model C, fine-tuned ResNet-50 | not trained yet | |
 
-- Even a 3-epoch frozen network beats the majority baseline by a wide margin on every metric except accuracy. This is the accuracy trap again.
-- Its accuracy (0.645) is *lower* than always saying `nv` (0.670), because class weights trade `nv` recall (0.70) for recall on the rare classes (`vasc` 0.90, `df` 0.76).
-- Its weakest classes are `mel` (F1 0.37), `df` (0.29) and `vasc` (0.34). For `df` and `vasc` the low F1 comes from low precision, not low recall.
-- Speed and size, from `--benchmark 50` on the T4: **16.5 ± 1.9 ms** per image, **17.2 MB**. ResNet-50 models will be larger (about 95 MB, see section 5).
-
-**Results of Models A, B and C.** To be filled in from `comparison_val/` once they are trained.
+Note: an earlier draft of this section used an EfficientNet-B0 "temporary model". It was removed because the spec (section 8) allows only VGG16 or ResNet-50 as pretrained models.
