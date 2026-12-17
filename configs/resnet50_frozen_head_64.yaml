@@ -1,0 +1,7 @@
+extends: resnet50_frozen.yaml
+
+experiment:
+  name: resnet50_frozen_head_64
+
+model:
+  head_units: 64

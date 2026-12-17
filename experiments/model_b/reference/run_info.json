@@ -1,0 +1,18 @@
+{
+  "run_id": "resnet50_frozen_seed42_20261211T172113Z",
+  "commit": "7ca9e6e46bcb29274f94b904902cc06352b7bc23",
+  "split_seed": 42,
+  "training_seed": 42,
+  "split_image_counts": {
+    "train": 7011,
+    "val": 1502,
+    "test": 1502
+  },
+  "split_manifest_sha256": "a746730b2daa9cb696e62e583f45736248283c5d4572bef3a526d91b612511d2",
+  "train_command_wall_seconds": 2447.5,
+  "epochs_completed": 19,
+  "best_epoch_by_val_loss": 14,
+  "validation_macro_f1": 0.5639943480491638,
+  "validation_accuracy": 0.687083899974823,
+  "validation_loss": 0.7434330582618713
+}
