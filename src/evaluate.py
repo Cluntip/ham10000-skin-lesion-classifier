@@ -17,7 +17,8 @@ Two ways to use it:
       python -m src.evaluate --config configs/base.yaml --baseline majority            # trivial baseline, validation split
       python -m src.evaluate --config configs/base.yaml --probs experiments/logreg_val.npy  # any saved probabilities
       python -m src.evaluate --config configs/base.yaml --model path/to/model.keras        # a saved Keras model
-      python -m src.evaluate --config configs/base.yaml --model models/custom_cnn.keras    # Model A (likewise B, C)
+      python -m src.evaluate --config configs/resnet50_frozen.yaml --weights experiments/checkpoints/resnet50_frozen_seed42.weights.h5  # weights saved by src.train
+      python -m src.evaluate --config configs/resnet50_frozen.yaml --weights <w> --mel-threshold 0.3  # proposed fix
       python -m src.evaluate --config configs/base.yaml --summary                          # comparison table and figures only
       python -m src.evaluate --config configs/final.yaml --split test                      # final model, test split (once)
 
@@ -93,13 +94,18 @@ def malignant_recall(y_true: np.ndarray, y_pred: np.ndarray, class_names: Sequen
     return float(np.isin(y_pred[is_malignant], malignant_ids).mean())
 
 
-def compute_metrics(y_true: np.ndarray, y_prob: np.ndarray, class_names: list[str]) -> dict:
+def compute_metrics(
+    y_true: np.ndarray, y_prob: np.ndarray, class_names: list[str], y_pred: np.ndarray | None = None
+) -> dict:
     """Compute the full classification metric set.
 
     Args:
         y_true: Integer class labels, shape ``(n,)``.
         y_prob: Predicted class probabilities, shape ``(n, n_classes)``.
         class_names: Class names in label order.
+        y_pred: Predicted labels. ``None`` (default) means the most probable
+            class; pass the output of :func:`threshold_predictions` to score a
+            different decision rule. The AUCs always use ``y_prob``.
 
     Returns:
         A JSON-serialisable dictionary with the overall metrics
@@ -111,7 +117,7 @@ def compute_metrics(y_true: np.ndarray, y_prob: np.ndarray, class_names: list[st
     y_true, y_prob = _check_inputs(y_true, y_prob, class_names)
     n_classes = len(class_names)
     labels = list(range(n_classes))
-    y_pred = y_prob.argmax(axis=1)
+    y_pred = y_prob.argmax(axis=1) if y_pred is None else np.asarray(y_pred).astype(int).ravel()
 
     precision, recall, f1, support = precision_recall_fscore_support(
         y_true, y_pred, labels=labels, zero_division=0
@@ -438,6 +444,7 @@ def evaluate_predictions(
     name: str = "model",
     metadata: pd.DataFrame | None = None,
     k_errors: int = 20,
+    y_pred: np.ndarray | None = None,
 ) -> dict:
     """Evaluate one model's predictions and write every artefact to ``out_dir``.
 
@@ -457,6 +464,8 @@ def evaluate_predictions(
         name: Model name used in titles.
         metadata: Optional per-sample metadata, same row order as ``y_true``.
         k_errors: How many confident mistakes to collect.
+        y_pred: Optional predicted labels for a decision rule other than the
+            most probable class (see :func:`threshold_predictions`).
 
     Returns:
         The metrics dictionary from :func:`compute_metrics`.
@@ -464,7 +473,7 @@ def evaluate_predictions(
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    metrics = compute_metrics(y_true, y_prob, class_names)
+    metrics = compute_metrics(y_true, y_prob, class_names, y_pred=y_pred)
     metrics["model"] = name
     np.save(out_dir / "labels.npy", np.asarray(y_true).astype(int))
     np.save(out_dir / "probabilities.npy", np.asarray(y_prob, dtype=np.float32))
@@ -819,6 +828,168 @@ def failure_category_counts(error_table: pd.DataFrame) -> pd.Series:
 
 
 # ---------------------------------------------------------------------------
+# Proposed fix: a lower decision threshold for melanoma
+# ---------------------------------------------------------------------------
+
+
+def threshold_predictions(y_prob: np.ndarray, class_index: int, threshold: float) -> np.ndarray:
+    """Predict ``class_index`` whenever its probability reaches ``threshold``.
+
+    Every other sample keeps its most probable class. With a threshold below
+    0.5 the model calls melanoma earlier, which trades some false alarms
+    (benign lesions sent to a biopsy) for fewer missed melanomas, the most
+    expensive error in this project.
+
+    Args:
+        y_prob: Predicted class probabilities, shape ``(n, n_classes)``.
+        class_index: The class to favour, e.g. the index of ``"mel"``.
+        threshold: Probability from which that class is predicted.
+
+    Returns:
+        Integer predicted labels, shape ``(n,)``.
+    """
+    y_prob = np.asarray(y_prob, dtype=float)
+    y_pred = y_prob.argmax(axis=1)
+    y_pred[y_prob[:, class_index] >= threshold] = class_index
+    return y_pred
+
+
+def threshold_sweep(
+    y_true: np.ndarray,
+    y_prob: np.ndarray,
+    class_names: Sequence[str],
+    class_name: str = "mel",
+    thresholds: Sequence[float] | None = None,
+) -> pd.DataFrame:
+    """Score every candidate threshold for one class (validation data only).
+
+    Args:
+        y_true: Integer class labels, shape ``(n,)``.
+        y_prob: Predicted class probabilities, shape ``(n, n_classes)``.
+        class_names: Class names in label order.
+        class_name: The class whose threshold is varied.
+        thresholds: Candidates; default 0.05, 0.10, ..., 0.95.
+
+    Returns:
+        One row per threshold with the class's recall and precision, the
+        macro-F1, the malignant recall and the number of samples predicted
+        as that class.
+    """
+    k = list(class_names).index(class_name)
+    if thresholds is None:
+        thresholds = np.round(np.arange(0.05, 0.951, 0.05), 2)
+    rows = []
+    for t in thresholds:
+        m = compute_metrics(y_true, y_prob, list(class_names), y_pred=threshold_predictions(y_prob, k, t))
+        rows.append({
+            "threshold": float(t),
+            f"{class_name}_recall": m["per_class"][class_name]["recall"],
+            f"{class_name}_precision": m["per_class"][class_name]["precision"],
+            "macro_f1": m["macro_f1"],
+            "malignant_recall": m["malignant_recall"],
+            f"n_predicted_{class_name}": int(np.asarray(m["confusion_matrix"])[:, k].sum()),
+        })
+    return pd.DataFrame(rows)
+
+
+def choose_threshold(sweep: pd.DataFrame, baseline_macro_f1: float, class_name: str = "mel",
+                     max_macro_f1_drop: float = 0.02) -> float:
+    """Pick the threshold with the highest recall that keeps macro-F1 close to the default rule.
+
+    The rule, fixed before looking at any test data: maximise the recall of
+    ``class_name`` among the thresholds whose macro-F1 is at most
+    ``max_macro_f1_drop`` below the macro-F1 of the plain argmax rule. Ties
+    go to the larger threshold (fewer false alarms).
+
+    Args:
+        sweep: Output of :func:`threshold_sweep` on the **validation** split.
+        baseline_macro_f1: Validation macro-F1 of the argmax rule.
+        class_name: The class whose threshold is chosen.
+        max_macro_f1_drop: Largest macro-F1 loss accepted for the extra recall.
+
+    Returns:
+        The chosen threshold.
+    """
+    ok = sweep[sweep["macro_f1"] >= baseline_macro_f1 - max_macro_f1_drop]
+    if ok.empty:
+        return 0.5
+    best = ok[f"{class_name}_recall"].max()
+    return float(ok[ok[f"{class_name}_recall"] == best]["threshold"].max())
+
+
+def plot_threshold_sweep(sweep: pd.DataFrame, path: str | Path, chosen: float | None = None,
+                         class_name: str = "mel", title: str = "") -> Path:
+    """Plot recall, precision and macro-F1 against the decision threshold.
+
+    Args:
+        sweep: Output of :func:`threshold_sweep`.
+        path: Output PNG path.
+        chosen: Threshold to mark with a vertical line.
+        class_name: The class of the sweep.
+        title: Figure title.
+
+    Returns:
+        The path of the saved figure.
+    """
+    plt = _pyplot()
+    fig, ax = plt.subplots(figsize=(7, 4.5))
+    ax.plot(sweep["threshold"], sweep[f"{class_name}_recall"], marker="o", label=f"{class_name} recall")
+    ax.plot(sweep["threshold"], sweep[f"{class_name}_precision"], marker="o", label=f"{class_name} precision")
+    ax.plot(sweep["threshold"], sweep["macro_f1"], marker="o", label="macro-F1")
+    if chosen is not None:
+        ax.axvline(chosen, color="k", linestyle="--", linewidth=1, label=f"chosen = {chosen:.2f}")
+    ax.set_xlabel(f"decision threshold for {class_name}")
+    ax.set_ylabel("score")
+    ax.set_ylim(0, 1.02)
+    ax.set_title(title or f"{class_name} threshold sweep")
+    ax.legend(fontsize=8)
+    fig.tight_layout()
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    return path
+
+
+# ---------------------------------------------------------------------------
+# Final model: several seeds
+# ---------------------------------------------------------------------------
+
+
+def summarize_seeds(eval_root: str | Path, names: Sequence[str], split: str = "val") -> pd.DataFrame:
+    """Mean and standard deviation of the headline metrics over several runs.
+
+    The spec asks for the final configuration with at least 3 seeds, reported
+    as mean ± standard deviation. Each seed is evaluated on its own (one
+    ``<name>_<split>`` folder per seed); this function combines them.
+
+    Args:
+        eval_root: Folder that holds the evaluation sub-folders.
+        names: The evaluation names of the seeds, e.g.
+            ``["final_s42", "final_s7", "final_s123"]``.
+        split: ``"val"`` or ``"test"``.
+
+    Returns:
+        One row per metric with ``mean``, ``std`` (sample standard deviation,
+        ``ddof=1``), ``n_seeds`` and a ready-to-print ``mean ± std`` text.
+    """
+    metrics = ["macro_f1", "melanoma_recall", "malignant_recall", "accuracy", "balanced_accuracy", "macro_auc_ovr"]
+    values = {m: [] for m in metrics}
+    for name in names:
+        with open(Path(eval_root) / f"{name}_{split}" / "metrics.json", encoding="utf-8") as f:
+            run = json.load(f)
+        for m in metrics:
+            values[m].append(run[m])
+    rows = []
+    for m in metrics:
+        v = np.asarray(values[m], dtype=float)
+        std = float(v.std(ddof=1)) if len(v) > 1 else 0.0
+        rows.append({"metric": m, "mean": float(v.mean()), "std": std, "n_seeds": len(v),
+                     "mean ± std": f"{v.mean():.3f} ± {std:.3f}"})
+    return pd.DataFrame(rows)
+
+
+# ---------------------------------------------------------------------------
 # Command line
 # ---------------------------------------------------------------------------
 
@@ -836,6 +1007,10 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--config", required=True, help="Path to a YAML file in configs/.")
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--model", default=None, help="Saved .keras model (default: models/final_model.keras).")
+    source.add_argument(
+        "--weights", default=None,
+        help="A .weights.h5 file saved by `src.train --save-weights`; the architecture is built from --config.",
+    )
     source.add_argument("--baseline", choices=["majority"], default=None, help="Evaluate a built-in trivial baseline.")
     source.add_argument(
         "--probs", default=None,
@@ -852,6 +1027,10 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--name", default=None, help="Name for titles and the output folder.")
     parser.add_argument("--k-errors", type=int, default=20, help="Number of confident mistakes to collect.")
+    parser.add_argument(
+        "--mel-threshold", type=float, default=None,
+        help="Predict melanoma when its probability reaches this value (chosen on the validation split).",
+    )
     parser.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE", help="Config overrides.")
     return parser.parse_args(argv)
 
@@ -872,6 +1051,38 @@ def evaluation_splits(config: dict) -> dict[str, pd.DataFrame]:
     from src import data
 
     return {name: frame.reset_index(drop=True) for name, frame in data._prepared_splits(config).items()}
+
+
+def load_model_for_evaluation(config: dict, model_path: str | None = None, weights_path: str | None = None):
+    """Load the model to evaluate, from a full ``.keras`` file or from weights.
+
+    ``src.train --save-weights`` saves only the weights, so for those the
+    architecture is rebuilt with ``models.build_model(config)`` (the config
+    must be the one the model was trained with) and the weights are loaded
+    into it.
+
+    Args:
+        config: The project configuration.
+        model_path: A saved ``.keras`` model, or ``None``.
+        weights_path: A ``.weights.h5`` file, or ``None``. With neither,
+            ``models/final_model.keras`` is used.
+
+    Returns:
+        ``(model, default_name)``.
+    """
+    import keras
+
+    from src.config import resolve_path
+
+    if weights_path:
+        from src import models
+
+        path = resolve_path(weights_path)
+        model = models.build_model(config)
+        model.load_weights(path)
+        return model, path.name.removesuffix(".weights.h5")
+    path = resolve_path(model_path) if model_path else resolve_path(config["paths"]["models_dir"]) / "final_model.keras"
+    return keras.models.load_model(path, compile=False), path.stem
 
 
 def main(argv: Sequence[str] | None = None) -> None:
@@ -904,13 +1115,10 @@ def main(argv: Sequence[str] | None = None) -> None:
             name = args.name or Path(args.probs).stem
             y_prob = np.load(resolve_path(args.probs))
         else:
-            import keras
-
             from src import data
 
-            model_path = resolve_path(args.model) if args.model else resolve_path(config["paths"]["models_dir"]) / "final_model.keras"
-            name = args.name or model_path.stem
-            model = keras.models.load_model(model_path, compile=False)
+            model, name = load_model_for_evaluation(config, args.model, args.weights)
+            name = args.name or name
             # make_datasets does not shuffle val / test, so the predictions
             # come out in the same row order as `metadata`; checked below.
             dataset = data.make_datasets(config)[args.split]
@@ -922,8 +1130,15 @@ def main(argv: Sequence[str] | None = None) -> None:
         if len(y_prob) != len(y_true):
             raise RuntimeError(f"Got {len(y_prob)} predictions but the {args.split} split has {len(y_true)} samples.")
 
+        y_pred = None
+        if args.mel_threshold is not None:
+            y_pred = threshold_predictions(y_prob, class_names.index("mel"), args.mel_threshold)
+            if not args.name:
+                name = f"{name}_mel{args.mel_threshold:g}"
         out_dir = eval_root / f"{name}_{args.split}"
-        metrics = evaluate_predictions(y_true, y_prob, class_names, out_dir, name=name, metadata=metadata, k_errors=args.k_errors)
+        metrics = evaluate_predictions(
+            y_true, y_prob, class_names, out_dir, name=name, metadata=metadata, k_errors=args.k_errors, y_pred=y_pred
+        )
         print(format_summary(metrics))
         print(f"\nWrote evaluation files to {out_dir}")
 

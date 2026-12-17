@@ -207,3 +207,54 @@ def test_failure_category_counts():
     assert set(FAILURE_CATEGORIES) <= set(counts.index)
     with pytest.raises(ValueError, match="lookalike"):
         failure_category_counts(pd.DataFrame({"failure_category": ["lookalike"]}))
+
+
+def test_threshold_predictions_favours_the_class():
+    from src.evaluate import threshold_predictions
+
+    probs = np.array([[0.1, 0.0, 0.0, 0.0, 0.35, 0.55, 0.0],   # nv by argmax, mel at 0.35
+                      [0.0, 0.0, 0.0, 0.0, 0.10, 0.90, 0.0]])
+    assert threshold_predictions(probs, 4, 0.5).tolist() == [5, 5]
+    assert threshold_predictions(probs, 4, 0.3).tolist() == [4, 5]
+
+
+def test_compute_metrics_uses_given_predictions():
+    y = np.array([4, 5, 5])
+    probs = one_hot_probs(np.array([5, 5, 5]))
+    assert compute_metrics(y, probs, CLASSES)["melanoma_recall"] == 0.0
+    m = compute_metrics(y, probs, CLASSES, y_pred=np.array([4, 5, 5]))
+    assert m["melanoma_recall"] == 1.0
+    assert m["per_class"]["mel"]["auc"] == compute_metrics(y, probs, CLASSES)["per_class"]["mel"]["auc"]
+
+
+def test_threshold_sweep_and_choice_trade_recall_for_precision():
+    from src.evaluate import choose_threshold, threshold_sweep
+
+    rng = np.random.default_rng(0)
+    y = np.repeat([4, 5], [40, 160])
+    probs = rng.dirichlet(np.ones(7), size=len(y)) * 0.3
+    probs[:, 5] += 0.5
+    probs[y == 4, 4] += rng.uniform(0.1, 0.45, size=40)   # melanomas: mel prob below nv
+    probs /= probs.sum(1, keepdims=True)
+    sweep = threshold_sweep(y, probs, CLASSES, "mel")
+    assert sweep["mel_recall"].is_monotonic_decreasing          # lower threshold, more melanomas found
+    base = compute_metrics(y, probs, CLASSES)["macro_f1"]
+    t = choose_threshold(sweep, base, "mel", max_macro_f1_drop=0.02)
+    chosen = sweep.set_index("threshold").loc[t]
+    assert chosen["macro_f1"] >= base - 0.02
+    assert chosen["mel_recall"] >= compute_metrics(y, probs, CLASSES)["melanoma_recall"]
+
+
+def test_summarize_seeds_reports_mean_and_std(tmp_path):
+    from src.evaluate import summarize_seeds
+
+    y = np.repeat(np.arange(7), 4)
+    for seed, flip in (("s1", 0), ("s2", 2), ("s3", 4)):
+        pred = y.copy()
+        pred[:flip] = 5
+        evaluate_predictions(y, one_hot_probs(pred), CLASSES, tmp_path / f"final_{seed}_val", name=f"final_{seed}")
+    table = summarize_seeds(tmp_path, ["final_s1", "final_s2", "final_s3"], "val").set_index("metric")
+    accs = [1.0, 26 / 28, 24 / 28]
+    assert table.loc["accuracy", "mean"] == pytest.approx(np.mean(accs))
+    assert table.loc["accuracy", "std"] == pytest.approx(np.std(accs, ddof=1))
+    assert table.loc["accuracy", "n_seeds"] == 3

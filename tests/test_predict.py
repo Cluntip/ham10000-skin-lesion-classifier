@@ -69,3 +69,27 @@ def test_missing_model_gives_clear_error(tmp_path):
     predict.load_artifacts.cache_clear()
     with pytest.raises(FileNotFoundError):
         predict.load_artifacts(tmp_path)
+
+
+def test_export_from_weights_round_trip(tmp_path):
+    """Weights saved by src.train -> final_model.keras that predicts the same, and evaluate can load them."""
+    from src import models
+    from src.config import load_config
+    from src.evaluate import load_model_for_evaluation
+
+    config = load_config("configs/base.yaml")  # Model A, the custom CNN
+    config["data"]["image_size"] = [32, 32]
+    model = models.build_model(config)
+    weights = tmp_path / "model_a.weights.h5"
+    model.save_weights(weights)
+    x = np.random.default_rng(0).random((2, 32, 32, 3)).astype("float32")
+
+    out = predict.export_from_weights(config, weights, tmp_path / "exported")
+    predict.load_artifacts.cache_clear()
+    exported, saved_config = predict.load_artifacts(out)
+    assert saved_config["model"]["name"] == "custom_cnn"
+    np.testing.assert_allclose(exported.predict(x, verbose=0), model.predict(x, verbose=0), atol=1e-5)
+
+    reloaded, name = load_model_for_evaluation(config, weights_path=str(weights))
+    assert name == "model_a"
+    np.testing.assert_allclose(reloaded.predict(x, verbose=0), model.predict(x, verbose=0), atol=1e-5)

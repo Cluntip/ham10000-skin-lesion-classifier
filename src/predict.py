@@ -16,6 +16,7 @@ Usage::
     python -m src.predict path/to/image.jpg [more.jpg ...]
     python -m src.predict path/to/image.jpg --json
     python -m src.predict path/to/image.jpg --benchmark 50     # inference time and model size
+    python -m src.predict --export-weights w.weights.h5 --config configs/resnet50_frozen.yaml  # make models/final_model.keras
 
 Owner: Evaluation & Deployment Engineer.
 """
@@ -67,6 +68,31 @@ def save_artifacts(model, config: dict, model_dir: str | Path | None = None) -> 
     with open(model_dir / CONFIG_FILE, "w", encoding="utf-8") as f:
         json.dump(config, f, indent=2)
     return model_dir
+
+
+def export_from_weights(config: dict, weights_path: str | Path, model_dir: str | Path | None = None) -> Path:
+    """Turn a ``.weights.h5`` checkpoint from ``src.train`` into the deployable artefacts.
+
+    ``src.train --save-weights`` stores only the weights. Inference (this
+    module and the demo) needs one self-contained model file, so the
+    architecture is rebuilt from the training config, the weights are
+    loaded, and :func:`save_artifacts` writes ``final_model.keras`` and
+    ``inference_config.json``.
+
+    Args:
+        config: The configuration the model was trained with.
+        weights_path: The ``.weights.h5`` file.
+        model_dir: Output folder (default ``models/``).
+
+    Returns:
+        The folder the artefacts were written to.
+    """
+    from src import models
+    from src.config import resolve_path
+
+    model = models.build_model(config)
+    model.load_weights(resolve_path(weights_path))
+    return save_artifacts(model, config, model_dir)
 
 
 @functools.lru_cache(maxsize=4)
@@ -284,16 +310,34 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         The parsed arguments.
     """
     parser = argparse.ArgumentParser(description="Predict the skin-lesion class of one or more images.")
-    parser.add_argument("images", nargs="+", help="Paths to JPEG / PNG images.")
+    parser.add_argument("images", nargs="*", help="Paths to JPEG / PNG images.")
     parser.add_argument("--model-dir", default=None, help="Folder with final_model.keras and inference_config.json.")
     parser.add_argument("--json", action="store_true", help="Print the raw result as JSON.")
     parser.add_argument("--benchmark", type=int, default=0, metavar="N", help="Also time N predictions of the first image.")
-    return parser.parse_args(argv)
+    parser.add_argument(
+        "--export-weights", metavar="WEIGHTS", default=None,
+        help="Instead of predicting: build the model from --config, load these .weights.h5 and save "
+             "final_model.keras + inference_config.json into --model-dir (default models/).",
+    )
+    parser.add_argument("--config", default=None, help="Training config of the model (needed with --export-weights).")
+    parser.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE", help="Config overrides used in training.")
+    args = parser.parse_args(argv)
+    if args.export_weights and not args.config:
+        parser.error("--export-weights needs --config")
+    if not args.export_weights and not args.images:
+        parser.error("give at least one image (or --export-weights)")
+    return args
 
 
 def main(argv: Sequence[str] | None = None) -> None:
     """Command-line entry point: print the prediction for each image."""
     args = parse_args(argv)
+    if args.export_weights:
+        from src.config import load_config
+
+        out = export_from_weights(load_config(args.config, args.set), args.export_weights, args.model_dir)
+        print(f"Saved {out / MODEL_FILE} and {out / CONFIG_FILE}")
+        return
     for path in args.images:
         result = predict_image(path, args.model_dir)
         if args.json:
