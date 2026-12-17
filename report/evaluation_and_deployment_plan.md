@@ -117,15 +117,23 @@ After each run, `compare_models` refreshes `experiments/eval/comparison_val/` fr
 
 **The proposed fix (my experiment).** The most expensive error is a missed melanoma. Instead of always predicting the most probable class, predict `mel` as soon as its probability reaches a threshold *t*. `threshold_sweep` scores *t* = 0.05 … 0.95 on the **validation** probabilities of the best model. `choose_threshold` applies a rule fixed in advance: the highest melanoma recall among the thresholds whose macro-F1 is at most 0.02 below the argmax rule. The chosen *t* is applied to the test split once (`--mel-threshold`), and is never re-chosen on test.
 
-**Results of the baselines and Models A, B, C.** These come from the Colab run of notebook 04, still to do. The numbers already reported by their owners:
+**Results of the baselines and Models A, B, C.** Notebook 04 ran on 17 Dec 2026 (commit `f9d0726`, Colab T4). Models A and B were re-trained there with their owners' configs and seed 42. All numbers are on the **validation** split; the full output is `report/results/validation_m3.json`, and the figures are in `report/figures/val_*.png`. The analysis is in `report/draft_section6_error_analysis.md`.
 
-| Model (validation) | Macro-F1 | Source |
-|---|---:|---|
-| Majority class | 0.115 | section 7 (this document) |
-| Logistic regression (sklearn, 64 px) | 0.319 | Ammar, `docs/milestone_3.md` |
-| MLP (sklearn, 64 px) | 0.391 | Ammar, `docs/milestone_3.md` |
-| Model A, custom CNN (reference config) | 0.262 | Amr, `report/tuning_results.md` (PR #4) |
-| Model B, frozen ResNet-50 | 0.564 | Marwan, `experiments/model_b/reference/run_info.json` |
-| Model C, fine-tuned ResNet-50 | not trained yet | |
+| Model (validation) | Macro-F1 | Mel recall | Malignant recall | Accuracy | Macro AUC | Earlier number from the owner |
+|---|---:|---:|---:|---:|---:|---|
+| Majority class | 0.115 | 0.000 | 0.000 | 0.670 | 0.500 | 0.115 (section 7) |
+| Logistic regression (sklearn, 64 px) | 0.319 | 0.246 | 0.406 | 0.637 | 0.804 | 0.319 (Ammar) |
+| MLP (sklearn, 64 px) | 0.391 | 0.180 | 0.365 | 0.706 | 0.851 | 0.391 (Ammar) |
+| Model A, custom CNN | 0.262 | 0.820 | 0.727 | 0.463 | 0.823 | 0.262 (Amr) |
+| **Model B, frozen ResNet-50** | **0.564** | 0.689 | 0.751 | 0.687 | **0.938** | 0.564 (Marwan) |
+| Model B + melanoma threshold *t* = 0.2 | 0.548 | **0.862** | **0.840** | 0.617 | 0.938 | |
+| Model C, fine-tuned ResNet-50 | not evaluated: not on `main` yet (PR #7) | | | | | |
+
+- **Reproducibility.** Both re-trained models (A and B) reproduce their owners' numbers exactly. The baselines are scored from Ammar's saved validation probabilities.
+- **Export check.** Model B exported to `.keras` gives the same macro-F1 (0.5640) as its weights.
+- **Speed.** It takes 18.3 ± 1.7 ms per image on a T4 GPU and 141.5 ± 9.6 ms on CPU. The file is 96.1 MB.
+- **Most common confusion:** `nv` → `mel` (180 moles called melanoma).
+- **Threshold fix.** It finds 29 more melanomas for 170 more false alarms (section 6.5 of the draft).
+- **Model A.** Early stopping on validation loss restored epoch 7 (val macro-F1 0.262), while epoch 12 reached 0.320. That points to early stopping on macro-F1 for the final runs; reported to the Tech Lead.
 
 Note: an earlier draft of this section used an EfficientNet-B0 "temporary model". It was removed because the spec (section 8) allows only VGG16 or ResNet-50 as pretrained models.

@@ -21,7 +21,7 @@ This rebuilds the architecture with `models.build_model(config)`, loads the weig
 
 The images need no fitted preprocessing object (scaler or encoder). The pixel scaling is fixed and lives in `src/data.py:load_image`. Training and inference both call that function, so the preprocessing exists in one place only. A round-trip check (notebook 04, step 6) evaluates the exported file on the validation split and asserts the same macro-F1 as the original weights.
 
-The model file is about ⟨TBD⟩ MB, close to GitHub's 100 MB file limit. It is therefore attached to the `v1.0` release and not committed to git (`.gitignore` excludes `models/**/*.keras`).
+For a ResNet-50 model the file is about 96 MB (96.1 MB measured for Model B), close to GitHub's 100 MB file limit. It is therefore attached to the `v1.0` release and not committed to git (`.gitignore` excludes `models/**/*.keras`).
 
 ## 7.2 Single entry point
 
@@ -50,6 +50,15 @@ Measured with `python -m src.predict <image> --benchmark 50`: 5 warm-up runs, th
 | Colab T4 GPU | ⟨TBD⟩ ms | ⟨TBD⟩ MB |
 | Colab CPU (`CUDA_VISIBLE_DEVICES=-1`) | ⟨TBD⟩ ms | (same file) |
 
+**Provisional measurement, Model B** (the best model on validation so far, exported as `.keras`). Notebook 04, Colab T4, 17 Dec 2026:
+
+| Device | Time per image (mean ± std) | Median | Runs | Model size on disk |
+|---|---:|---:|---:|---:|
+| Colab T4 GPU | 18.3 ± 1.7 ms | 17.7 ms | 50 | 96.1 MB |
+| Colab CPU (`CUDA_VISIBLE_DEVICES=-1`) | 141.5 ± 9.6 ms | 138.3 ms | 20 | (same file) |
+
+The demo's start-up warm-up (loading the model and tracing the graph) took 11.8 s. Both latencies are well under a second, so the model is fast enough for an interactive demo even without a GPU. Table 7.2 is filled from notebook 06 with the final model.
+
 ## 7.4 Demo
 
 `app/app.py` is a Gradio app built on the same `predict_array` function:
@@ -69,7 +78,10 @@ It shows:
 
 The example images include a correctly classified melanoma and a **known failure case**: the final model's most confident mistake from the error analysis (section 6). The demo can therefore show where the model fails as well as where it works.
 
-*Figure 7.1: screenshot of the demo on an unseen image* ⟨TBD⟩.
+*Figure 7.1: the demo on two validation images, which the model did not see in training (`report/figures/demo_melanoma_correct.jpg`, `report/figures/demo_known_failure_case.jpg`).*
+- **Left:** a melanoma, correctly predicted as `mel` (93.8%) and referred to a specialist.
+- **Right:** the known failure case, an `akiec` predicted as `bcc` with 99.3% confidence. The class is wrong, but the total malignant probability is 99.8%, so the referral decision is still right. That is why the demo shows the malignant probability next to the class.
+- Provisional (Model B); to be replaced by screenshots of the final model.
 
 ## 7.5 Limitations of the deployment
 
