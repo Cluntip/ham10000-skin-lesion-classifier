@@ -20,7 +20,7 @@ from typing import Sequence
 import keras
 import pandas as pd
 
-from src import data, models
+from src import data, models, tracking
 from src.config import load_config, resolve_path, set_seed
 
 
@@ -43,6 +43,9 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         help="Override config values, e.g. --set train.learning_rate=0.0001",
     )
     parser.add_argument("--seed", type=int, default=None, help="Override experiment.seed.")
+    parser.add_argument("--author", default=None, help="Who runs it (default: $EXPERIMENT_AUTHOR or git user).")
+    parser.add_argument("--notes", default="", help="Remark stored in the experiment log.")
+    parser.add_argument("--no-log", action="store_true", help="Do not record this run in experiments/.")
     parser.add_argument(
         "--save-weights", metavar="PATH", help="Save trained weights to a .weights.h5 file."
     )
@@ -132,12 +135,32 @@ def train(config: dict) -> tuple[keras.Model, keras.callbacks.History]:
 
 
 def main(argv: Sequence[str] | None = None) -> None:
-    """Command-line entry point: load the config and train."""
+    """Command-line entry point: load the config, train, log the run and save outputs.
+
+    Every run is recorded in ``experiments/`` (run record, learning curves and
+    the experiment table) with :func:`src.tracking.log_run`, unless
+    ``--no-log`` is given. ``--save-history`` and ``--save-weights`` also
+    write the history CSV and the trained weights to the given paths.
+    """
     args = parse_args(argv)
     config = load_config(args.config, args.set)
     if args.seed is not None:
         config["experiment"]["seed"] = args.seed
-    model, history = train(config)
+
+    with tracking.Timer() as timer:
+        model, history = train(config)
+
+    if not args.no_log:
+        tracking.log_run(
+            config,
+            model=model,
+            history=history.history,
+            train_time_s=timer.seconds,
+            config_file=args.config,
+            author=args.author,
+            notes=args.notes,
+        )
+
     if args.save_history is not None:
         history_path = resolve_path(args.save_history)
         history_path.parent.mkdir(parents=True, exist_ok=True)
