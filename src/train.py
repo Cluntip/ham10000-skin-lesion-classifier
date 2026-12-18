@@ -15,12 +15,14 @@ are added by the Experimentation Engineer.
 from __future__ import annotations
 
 import argparse
+from time import perf_counter
 from typing import Sequence
 
 import keras
+import numpy as np
 import pandas as pd
 
-from src import data, models
+from src import data, models, tracking
 from src.config import load_config, resolve_path, set_seed
 
 
@@ -43,6 +45,14 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         help="Override config values, e.g. --set train.learning_rate=0.0001",
     )
     parser.add_argument("--seed", type=int, default=None, help="Override experiment.seed.")
+    parser.add_argument("--author", default=None, help="Who runs it (default: $EXPERIMENT_AUTHOR or git user).")
+    parser.add_argument("--notes", default="", help="Remark stored in the experiment log.")
+    parser.add_argument("--factor", help="Dotted config key varied in this experiment.")
+    parser.add_argument(
+        "--validation-report", action="store_true",
+        help="Log validation precision, recall, F1 and support for each class.",
+    )
+    parser.add_argument("--no-log", action="store_true", help="Do not record this run in experiments/.")
     parser.add_argument(
         "--save-weights", metavar="PATH", help="Save trained weights to a .weights.h5 file."
     )
@@ -92,12 +102,23 @@ def build_callbacks(train_cfg: dict) -> list[keras.callbacks.Callback]:
         The list of callbacks passed to ``model.fit``.
     """
     return [
+        EpochTimer(),
         keras.callbacks.EarlyStopping(
             monitor="val_loss",
             patience=train_cfg["early_stopping_patience"],
             restore_best_weights=True,
         ),
     ]
+
+
+class EpochTimer(keras.callbacks.Callback):
+    """Record wall time for each training epoch, including validation."""
+
+    def on_epoch_begin(self, epoch, logs=None):
+        self.started = perf_counter()
+
+    def on_epoch_end(self, epoch, logs=None):
+        logs["epoch_seconds"] = perf_counter() - self.started
 
 
 def train(config: dict) -> tuple[keras.Model, keras.callbacks.History]:
@@ -112,32 +133,97 @@ def train(config: dict) -> tuple[keras.Model, keras.callbacks.History]:
     set_seed(config["experiment"]["seed"])
     train_cfg = config["train"]
 
-    datasets = data.make_datasets(config)
+    data_cfg = config["data"]
+    augment_in_model = data_cfg.get("input_pipeline") == "cached" and data_cfg["augmentation"]
+    datasets = data.make_datasets(config, splits=("train", "val"), augment_in_model=augment_in_model)
     model = models.build_model(config)
-    model.compile(
-        optimizer=build_optimizer(train_cfg),
-        loss="categorical_crossentropy",
-        metrics=["accuracy", keras.metrics.F1Score(average="macro", name="macro_f1")],
-    )
+    fit_model = model
+    if augment_in_model:
+        augmentation = data.training_augmentation(config["experiment"]["seed"])
+        fit_model = keras.Model(model.input, model(augmentation(model.input)), name=model.name)
 
-    class_weight = data.compute_class_weights(config) if config["data"]["class_weights"] else None
-    history = model.fit(
+    optimizer = build_optimizer(train_cfg)
+
+    def compile_model(target):
+        target.compile(
+            optimizer=optimizer,
+            loss="categorical_crossentropy",
+            metrics=["accuracy", keras.metrics.F1Score(average="macro", name="macro_f1")],
+        )
+
+    compile_model(fit_model)
+    class_weight = data.compute_class_weights(config) if data_cfg["class_weights"] else None
+    history = fit_model.fit(
         datasets["train"],
         validation_data=datasets["val"],
         epochs=train_cfg["epochs"],
         callbacks=build_callbacks(train_cfg),
         class_weight=class_weight,
     )
+    if fit_model is not model:
+        # Keep the original classifier graph and checkpoint layout for inference.
+        compile_model(model)
+        history.set_model(model)
+        model.history = history
     return model, history
 
 
+def validation_class_metrics(model: keras.Model, config: dict) -> dict[str, float]:
+    """Score the restored classifier on the unaugmented validation split."""
+    from sklearn.metrics import precision_recall_fscore_support
+
+    classes = config["data"]["classes"]
+    validation = data.make_datasets(config, splits=("val",))["val"]
+    targets, predictions = [], []
+    for images, labels in validation:
+        targets.append(np.argmax(labels, axis=1))
+        predictions.append(np.argmax(model(images, training=False), axis=1))
+
+    scores = precision_recall_fscore_support(
+        np.concatenate(targets), np.concatenate(predictions),
+        labels=range(len(classes)), zero_division=0,
+    )
+    return {
+        f"val_{metric}_{label}": float(value)
+        for metric, values in zip(("precision", "recall", "f1", "support"), scores, strict=True)
+        for label, value in zip(classes, values, strict=True)
+    }
+
+
 def main(argv: Sequence[str] | None = None) -> None:
-    """Command-line entry point: load the config and train."""
+    """Command-line entry point: load the config, train, log the run and save outputs.
+
+    Every run is recorded in ``experiments/`` (run record, learning curves and
+    the experiment table) with :func:`src.tracking.log_run`, unless
+    ``--no-log`` is given. ``--save-history`` and ``--save-weights`` also
+    write the history CSV and the trained weights to the given paths.
+    """
     args = parse_args(argv)
     config = load_config(args.config, args.set)
     if args.seed is not None:
         config["experiment"]["seed"] = args.seed
-    model, history = train(config)
+    if args.factor is not None:
+        tracking.get_by_path(config, args.factor)
+
+    with tracking.Timer() as timer:
+        model, history = train(config)
+
+    metrics = validation_class_metrics(model, config) if args.validation_report else None
+    if not args.no_log:
+        tracking.log_run(
+            config,
+            model=model,
+            history=history.history,
+            metrics=metrics,
+            train_time_s=timer.seconds,
+            config_file=args.config,
+            author=args.author,
+            factor=args.factor,
+            notes=args.notes,
+        )
+    elif metrics is not None:
+        print(pd.Series(metrics).to_string())
+
     if args.save_history is not None:
         history_path = resolve_path(args.save_history)
         history_path.parent.mkdir(parents=True, exist_ok=True)

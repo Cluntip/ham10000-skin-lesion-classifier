@@ -1,0 +1,4 @@
+study,factor_value,setup_hash,model,n_seeds,seeds,val_macro_f1_mean,val_macro_f1_std,val_macro_f1,val_accuracy_mean,val_accuracy_std,val_accuracy,val_loss_mean,val_loss_std,val_loss
+learning_rate,0.0001,ce17f78b91,custom_cnn,1,42,0.26310133934020996,,0.263,0.48468708992004395,,0.485,1.3149831295013428,,1.315
+learning_rate,0.001,946960686f,custom_cnn,1,42,0.2615557610988617,,0.262,0.46271637082099915,,0.463,1.2352166175842285,,1.235
+learning_rate,0.01,c350a23047,custom_cnn,1,42,0.02828005515038967,,0.028,0.10985352843999863,,0.110,1.878359079360962,,1.878

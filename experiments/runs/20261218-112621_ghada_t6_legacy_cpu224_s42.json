@@ -1,0 +1,128 @@
+{
+  "run_id": "20261218-112621_ghada_t6_legacy_cpu224_s42",
+  "date": "2026-12-18T11:26:21",
+  "author": "Ghada",
+  "study": "input_pipeline_cpu224",
+  "studies": [
+    "input_pipeline_cpu224"
+  ],
+  "factor": "data.input_pipeline",
+  "factor_value": "legacy",
+  "model": "custom_cnn",
+  "seed": 42,
+  "config_file": "configs/base.yaml",
+  "setup_hash": "10c954c066",
+  "git_commit": "5c8043e+dirty",
+  "environment": {
+    "python": "3.12.0",
+    "tensorflow": "2.21.0",
+    "keras": "3.12.0",
+    "numpy": "2.1.3",
+    "pandas": "2.2.2",
+    "scikit-learn": "1.4.2",
+    "gpu": "none",
+    "nvidia_smi_detected_gpu": "NVIDIA GeForce RTX 3050 Laptop GPU"
+  },
+  "train_time_s": 307.9,
+  "params": {
+    "total": 258247,
+    "trainable": 258247,
+    "non_trainable": 0
+  },
+  "summary": {
+    "epochs_trained": 2,
+    "best_epoch": 1,
+    "train_accuracy": 0.19512194395065308,
+    "train_loss": 1.9430855512619019,
+    "train_macro_f1": 0.0941142663359642,
+    "val_accuracy": 0.051930759102106094,
+    "val_loss": 1.9823155403137207,
+    "val_macro_f1": 0.01563909649848938,
+    "train_epoch_seconds": 167.08028860000195,
+    "generalization_gap": 0.03922998905181885
+  },
+  "fit_diagnosis": "underfitting / did not learn",
+  "notes": "T6 full-resolution paired CPU timing. Model A, full seed-42 train and validation splits, 224x224, two epochs. TensorFlow intra/inter-op threads 6/2, OMP_NUM_THREADS=6.",
+  "history": {
+    "accuracy": [
+      0.19512194395065308,
+      0.2534588575363159
+    ],
+    "loss": [
+      1.9430855512619019,
+      1.8908568620681763
+    ],
+    "macro_f1": [
+      0.0941142663359642,
+      0.12990061938762665
+    ],
+    "val_accuracy": [
+      0.051930759102106094,
+      0.11251664161682129
+    ],
+    "val_loss": [
+      1.9823155403137207,
+      2.1181581020355225
+    ],
+    "val_macro_f1": [
+      0.01563909649848938,
+      0.04232310131192207
+    ],
+    "epoch_seconds": [
+      167.08028860000195,
+      139.19522059999872
+    ]
+  },
+  "config": {
+    "experiment": {
+      "name": "ghada_t6_legacy_cpu224",
+      "seed": 42,
+      "study": "input_pipeline_cpu224"
+    },
+    "data": {
+      "raw_dir": "data/raw",
+      "processed_dir": "data/processed",
+      "metadata_file": "HAM10000_metadata.csv",
+      "image_size": [
+        224,
+        224
+      ],
+      "classes": [
+        "akiec",
+        "bcc",
+        "bkl",
+        "df",
+        "mel",
+        "nv",
+        "vasc"
+      ],
+      "split": {
+        "seed": 42,
+        "train": 0.7,
+        "val": 0.15,
+        "test": 0.15,
+        "group_by": "lesion_id",
+        "stratify_by": "dx"
+      },
+      "class_weights": true,
+      "augmentation": true,
+      "input_pipeline": "legacy"
+    },
+    "model": {
+      "name": "custom_cnn",
+      "dropout": 0.3
+    },
+    "train": {
+      "optimizer": "adam",
+      "learning_rate": 0.001,
+      "momentum": 0.9,
+      "batch_size": 32,
+      "epochs": 2,
+      "early_stopping_patience": 5
+    },
+    "paths": {
+      "experiments_dir": "experiments",
+      "models_dir": "models"
+    }
+  }
+}
