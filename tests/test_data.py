@@ -118,13 +118,11 @@ def test_class_weights_use_only_training_labels(tmp_path):
     assert compute_class_weights(config) == pytest.approx(expected)
 
 
-def test_tensorflow_pipeline_augments_only_training_images(tmp_path):
+@pytest.fixture
+def image_config(tmp_path):
     import numpy as np
     from PIL import Image
 
-    from src.data import make_datasets
-
-    pytest.importorskip("tensorflow")
     config = make_config(tmp_path)
     config["data"].update(image_size=[12, 16], augmentation=False)
     config["train"] = {"batch_size": 32}
@@ -137,6 +135,18 @@ def test_tensorflow_pipeline_augments_only_training_images(tmp_path):
             Image.fromarray(pixels).save(tmp_path / f"{image_id}.png")
             rows.append({"image_id": image_id, "lesion_id": image_id, "dx": dx})
     pd.DataFrame(rows).to_csv(tmp_path / "HAM10000_metadata.csv", index=False)
+    return config
+
+
+@pytest.mark.parametrize("pipeline", ["legacy", "cached"])
+def test_tensorflow_pipeline_augments_only_training_images(image_config, pipeline):
+    import numpy as np
+
+    from src.data import make_datasets
+
+    pytest.importorskip("tensorflow")
+    config = image_config
+    config["data"]["input_pipeline"] = pipeline
 
     baseline = make_datasets(config)
     config["data"]["augmentation"] = True
@@ -154,6 +164,99 @@ def test_tensorflow_pipeline_augments_only_training_images(tmp_path):
             assert not np.array_equal(images, changed_images)
         else:
             np.testing.assert_array_equal(images, changed_images)
+
+
+def test_cached_training_preserves_preprocessing_and_holdout_pixels(image_config):
+    import numpy as np
+
+    from src.data import make_datasets
+
+    pytest.importorskip("tensorflow")
+    legacy = make_datasets(image_config)
+    image_config["data"]["input_pipeline"] = "cached"
+    cached = make_datasets(image_config)
+    for name in legacy:
+        images, labels = next(legacy[name].as_numpy_iterator())
+        cached_images, cached_labels = next(cached[name].as_numpy_iterator())
+        np.testing.assert_array_equal(labels, cached_labels)
+        if name == "train":
+            np.testing.assert_allclose(images, cached_images, rtol=0, atol=0.5 / 255 + 1e-7)
+        else:
+            np.testing.assert_array_equal(images, cached_images)
+
+
+def test_cached_training_reuses_decoded_images_across_epochs(image_config):
+    import numpy as np
+    from PIL import Image
+
+    from src.data import _prepared_splits, make_datasets
+
+    pytest.importorskip("tensorflow")
+    image_config["data"]["input_pipeline"] = "cached"
+    dataset = make_datasets(image_config, splits=("train",))["train"]
+    [(images, labels)] = list(dataset.as_numpy_iterator())
+    for path in _prepared_splits(image_config)["train"]["image_path"]:
+        Image.new("RGB", (8, 6)).save(path)
+
+    [(next_images, next_labels)] = list(dataset.as_numpy_iterator())
+    np.testing.assert_array_equal(images, next_images)
+    np.testing.assert_array_equal(labels.sum(axis=0), next_labels.sum(axis=0))
+    assert not np.array_equal(labels, next_labels)
+
+
+def test_model_side_augmentation_and_validation_reporting(image_config, tmp_path, monkeypatch):
+    import json
+
+    import numpy as np
+    import yaml
+
+    pytest.importorskip("tensorflow")
+    from src import train
+    from src.data import make_datasets
+
+    image_config["experiment"]["name"] = "augmentation_on"
+    image_config["data"].update(input_pipeline="cached", augmentation=True, class_weights=False)
+    image_config["model"] = {"name": "custom_cnn"}
+    image_config["train"].update(
+        epochs=1, optimizer="adam", learning_rate=0.001, early_stopping_patience=5
+    )
+    image_config["paths"] = {"experiments_dir": str(tmp_path / "experiments")}
+    config_file = tmp_path / "training.yaml"
+    config_file.write_text(yaml.safe_dump(image_config), encoding="utf-8")
+
+    fitted = []
+    original_fit = train.keras.Model.fit
+
+    def capture_fit(model, *args, **kwargs):
+        fitted.append(model)
+        assert kwargs["class_weight"] is None
+        return original_fit(model, *args, **kwargs)
+
+    monkeypatch.setattr(train.keras.Model, "fit", capture_fit)
+    monkeypatch.setenv("EXPERIMENT_AUTHOR", "Ghada")
+    train.main(["--config", str(config_file), "--validation-report", "--factor", "data.augmentation"])
+
+    images, _ = next(iter(make_datasets(image_config, splits=("val",))["val"]))
+    wrapper = fitted[0]
+    classifier = wrapper.get_layer("custom_cnn")
+    augmentation = wrapper.get_layer("training_augmentation")
+    np.testing.assert_array_equal(images, augmentation(images, training=False))
+    assert not np.array_equal(images, augmentation(images, training=True))
+    np.testing.assert_allclose(wrapper(images, training=False), classifier(images, training=False))
+
+    out_dir = tmp_path / "experiments"
+    record_path, = (out_dir / "runs").glob("*.json")
+    record = json.loads(record_path.read_text(encoding="utf-8"))
+    assert record["author"] == "Ghada"
+    assert record["factor"] == "data.augmentation"
+    assert record["factor_value"] is True
+    assert record["config"]["data"]["class_weights"] is False
+    assert record["history"]["epoch_seconds"][0] > 0
+    for label in image_config["data"]["classes"]:
+        assert 0 <= record["summary"][f"val_recall_{label}"] <= 1
+        assert record["summary"][f"val_support_{label}"] == 1
+    assert (out_dir / "curves" / f"{record_path.stem}.png").is_file()
+    assert record_path.stem in (out_dir / "experiment_log.csv").read_text(encoding="utf-8")
 
 
 def test_audit_exports_only_after_image_validation(tmp_path):
