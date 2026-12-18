@@ -143,6 +143,25 @@ paths for each run. Log each run ID, date, author, resolved config, seed,
 runtime, parameter counts, and metrics in the shared experiment log. Keep the
 held-out test split for the final evaluation.
 
+## Model B validation with the cached input pipeline
+
+Both Colab T4 runs used commit 4fc2ae2, seed 42, the same lesion split,
+and the same 128-unit classifier. The ablation set
+data.class_weights=false. The metrics below describe the checkpoint
+restored at the lowest validation loss.
+
+| Class weights | Run record | Best epoch | Training time | Validation accuracy | Validation macro-F1 | Melanoma recall | Validation loss |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| On | [Cached reference](../experiments/runs/20261218-124315_resnet50_frozen_cached_reference_s42.json) | 14 | 13 min 5 s | 70.71% | 0.5844 | 67.66% (113/167) | 0.7226 |
+| Off | [Class-weight ablation](../experiments/runs/20261218-130453_resnet50_frozen_class_weights_off_s42.json) | 4 | 6 min 31 s | 77.50% | 0.5268 | 38.32% (64/167) | 0.6121 |
+
+Removing class weights increased recall for the majority class (nv) from
+74.45% to 94.04% and reduced recall for each of the other six classes.
+The project's primary metric, validation macro-F1, selects the class-weighted
+reference checkpoint for Model C initialization. Use model_b.weights.h5
+from the resnet50_frozen_cached_reference_seed42_20261218T122945Z.zip
+run bundle. Selection used the validation split.
+
 ## Manual GradientTape demonstration
 
 Take one training batch and record its categorical cross-entropy. Run a forward
