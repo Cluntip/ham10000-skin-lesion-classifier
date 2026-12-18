@@ -127,7 +127,17 @@ After each run, `compare_models` refreshes `experiments/eval/comparison_val/` fr
 | Model A, custom CNN | 0.262 | 0.820 | 0.727 | 0.463 | 0.823 | 0.262 (Amr) |
 | **Model B, frozen ResNet-50** | **0.564** | 0.689 | 0.751 | 0.687 | **0.938** | 0.564 (Marwan) |
 | Model B + melanoma threshold *t* = 0.2 | 0.548 | **0.862** | **0.840** | 0.617 | 0.938 | |
-| Model C, fine-tuned ResNet-50 | not evaluated: not on `main` yet (PR #7) | | | | | |
+| **Model C, fine-tuned ResNet-50** | **0.574** | 0.617 | 0.706 | 0.696 | **0.940** | PR #7 (Marwan) |
+| Model C + melanoma threshold *t* = 0.2 | 0.560 | 0.850 | **0.853** | 0.632 | 0.940 | |
+
+**Model C** (added 18 Dec 2026). Model C is still only on `feature/resnet50-transfer-learning` (PR #7 merged there, not into `main`). It was evaluated with `python -m src.run_evaluation val` on branch `youssef/eval-models-m3` at `5bf1434` with that branch merged locally, on an RTX 3050 Ti laptop GPU (WSL2). It was trained there with Marwan's config from the same Model B checkpoint (md5 `5dea94e4…`). Full output: `report/results/validation_m3c.json`.
+
+- **Best model on validation:** macro-F1 0.574 vs 0.564 for B, so `run_evaluation` picked C for the threshold and the export.
+- **Threshold:** the same rule gives *t* = 0.2 again. Melanoma recall 0.617 → 0.850 for 4.7 false alarms per extra melanoma (B: 6).
+- **Export check:** the exported `.keras` gives macro-F1 0.5743, the same as the checkpoint.
+- **Speed (laptop):** 32.9 ± 12.1 ms per image on the RTX 3050 Ti and 77.7 ± 1.3 ms on the Ryzen 7 CPU. 96.1 MB, the same size as B.
+- **Early stopping:** C's val loss was lowest at epoch 1, so epoch 1 was restored (macro-F1 0.574), though epoch 6 reached 0.605. This is the same pattern as Model A, and more evidence for early stopping on macro-F1.
+- **Hardware check:** the same Model B checkpoint gives 0.565 on the laptop GPU instead of 0.564 (2 of 1,502 predictions differ); Model A is identical.
 
 - **Reproducibility.** Both re-trained models (A and B) reproduce their owners' numbers exactly. The baselines are scored from Ammar's saved validation probabilities.
 - **Export check.** Model B exported to `.keras` gives the same macro-F1 (0.5640) as its weights.

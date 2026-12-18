@@ -59,6 +59,17 @@ Measured with `python -m src.predict <image> --benchmark 50`: 5 warm-up runs, th
 
 The demo's start-up warm-up (loading the model and tracing the graph) took 11.8 s. Both latencies are well under a second, so the model is fast enough for an interactive demo even without a GPU. Table 7.2 is filled from `python -m src.run_evaluation test` with the final model.
 
+**Provisional measurement, Model C** (the best model on validation since 18 Dec, exported to `models/candidate` by `python -m src.run_evaluation val`). Laptop, 18 Dec 2026: RTX 3050 Ti Laptop GPU (4 GB) and Ryzen 7 4800H, under WSL2 Ubuntu 24.04:
+
+| Device | Time per image (mean ± std) | Median | Runs | Model size on disk |
+|---|---:|---:|---:|---:|
+| RTX 3050 Ti laptop GPU | 32.9 ± 12.1 ms | 31.2 ms | 50 | 96.1 MB |
+| Ryzen 7 4800H CPU, 16 threads (`CUDA_VISIBLE_DEVICES=-1`) | 77.7 ± 1.3 ms | 77.6 ms | 20 | (same file) |
+
+- The round trip passed: the exported file gives macro-F1 0.5743 on validation, the same as the checkpoint.
+- Model C has the same architecture and size as Model B (only more layers are trainable in training), so its inference cost is the same. The B and C rows differ because the hardware differs, not the model: the laptop GPU is slower than a T4, and the 8-core laptop CPU is faster than Colab's 2-core CPU.
+- Table 7.2 is measured on one machine with the final model, so the final numbers are comparable.
+
 ## 7.4 Demo
 
 `app/app.py` is a Gradio app built on the same `predict_array` function:
@@ -81,7 +92,7 @@ The example images include a correctly classified melanoma and a **known failure
 *Figure 7.1: the demo on two validation images, which the model did not see in training (`report/figures/demo_melanoma_correct.jpg`, `report/figures/demo_known_failure_case.jpg`).*
 - **Left:** a melanoma, correctly predicted as `mel` (93.8%) and referred to a specialist.
 - **Right:** the known failure case, an `akiec` predicted as `bcc` with 99.3% confidence. The class is wrong, but the total malignant probability is 99.8%, so the referral decision is still right. That is why the demo shows the malignant probability next to the class.
-- Provisional (Model B); to be replaced by screenshots of the final model.
+- Provisional: these screenshots show Model B. Model C is now the best validation model; the screenshots are replaced with the final model's once it is frozen.
 
 ## 7.5 Limitations of the deployment
 

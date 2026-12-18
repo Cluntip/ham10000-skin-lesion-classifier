@@ -22,7 +22,10 @@
 
 ## 6.2 All models on the validation split
 
-**Table 6.1. Validation results of the baselines and Models A and B** (1,502 images). Notebook 04, run on 17 Dec 2026 at commit `f9d0726` on a Colab T4. Models A and B were re-trained there with their owners' configs and seed 42. Macro-F1 is the selection metric. Raw numbers: `report/results/validation_m3.json`.
+**Table 6.1. Validation results of all models** (1,502 images). Macro-F1 is the selection metric.
+- Baselines, A and B: notebook 04, run on 17 Dec 2026 at commit `f9d0726` on a Colab T4. Models A and B were re-trained there with their owners' configs and seed 42. Raw numbers: `report/results/validation_m3.json`.
+- C: `python -m src.run_evaluation val`, run on 18 Dec 2026 on an RTX 3050 Ti laptop GPU (WSL2 Ubuntu, TF 2.21). Branch `youssef/eval-models-m3` at `5bf1434` with PR #7 (`feature/resnet50-transfer-learning`, `c8fbdcf`) merged locally. Model C was trained there with Marwan's config from the same Model B checkpoint as above. Raw numbers: `report/results/validation_m3c.json`.
+- Re-evaluating the same Model B checkpoint on the laptop GPU gives macro-F1 0.565 instead of 0.564. Two of 1,502 predictions differ (borderline images that flip between `df` and another class from GPU rounding). All other metrics are equal, and Model A is equal to four decimals.
 
 | Model | Macro-F1 | Mel recall | Malignant recall | Accuracy | Balanced acc. | Macro AUC |
 |---|---:|---:|---:|---:|---:|---:|
@@ -30,9 +33,10 @@
 | Logistic regression | 0.319 | 0.246 | 0.406 | 0.637 | 0.308 | 0.804 |
 | MLP (128 units) | 0.391 | 0.180 | 0.365 | 0.706 | 0.363 | 0.851 |
 | A: custom CNN | 0.262 | 0.820 | 0.727 | 0.463 | 0.383 | 0.823 |
-| B: ResNet-50, frozen | **0.564** | 0.689 | 0.751 | 0.687 | **0.676** | **0.938** |
-| B + melanoma threshold *t* = 0.2 (§6.5) | 0.548 | **0.862** | **0.840** | 0.617 | 0.660 | 0.938 |
-| C: ResNet-50, fine-tuned | not yet evaluated: Model C is not on `main` yet | | | | | |
+| B: ResNet-50, frozen | 0.564 | 0.689 | 0.751 | 0.687 | **0.676** | 0.938 |
+| B + melanoma threshold *t* = 0.2 (§6.5) | 0.548 | **0.862** | 0.840 | 0.617 | 0.660 | 0.938 |
+| C: ResNet-50, fine-tuned | **0.574** | 0.617 | 0.706 | 0.696 | 0.652 | **0.940** |
+| C + melanoma threshold *t* = 0.2 (§6.5) | 0.560 | 0.850 | **0.853** | 0.632 | 0.635 | 0.940 |
 
 **Recall per class, validation** (the share of each true class that is found):
 
@@ -42,11 +46,13 @@
 | MLP | 0.24 | 0.43 | 0.32 | 0.12 | 0.18 | 0.92 | 0.33 |
 | A: custom CNN | 0.14 | 0.08 | 0.02 | 0.53 | 0.82 | 0.52 | 0.57 |
 | B: ResNet-50, frozen | 0.31 | 0.62 | 0.61 | 0.88 | 0.69 | 0.71 | 0.90 |
+| C: ResNet-50, fine-tuned | 0.41 | 0.56 | 0.70 | 0.65 | 0.62 | 0.73 | 0.90 |
 
 Figures (in `report/figures/`):
 - *Figure 6.1:* headline metrics of every model (`val_metrics_comparison.png`).
 - *Figure 6.2:* confusion matrices normalised by the true class (`val_confusion_matrices.png`).
 - *Figure 6.3:* melanoma-vs-rest ROC of every model (`val_roc_mel.png`).
+- With Model C added (18 Dec run): `val_m3c_metrics_comparison.png`, `val_m3c_confusion_matrices.png`, `val_m3c_roc_mel.png`. These replace Figures 6.1–6.3 in the final report.
 
 **What the numbers show:**
 - **Accuracy misleads.**
@@ -66,6 +72,13 @@ Figures (in `report/figures/`):
 - **Weak spots of Model B.**
   - `akiec` is the hardest class (recall 0.31). It is mostly confused with `bcc`, `df` and `bkl`, the other lesions of sun-damaged skin.
   - `mel` has the lowest one-vs-rest AUC of Model B (0.853 against 0.905–0.998 for the other classes): melanoma is the hardest class to *rank*, not only to classify.
+- **Fine-tuning (Model C) gives a small gain, and it is the best model on validation.**
+  - Macro-F1 0.574 against 0.564 for B (+0.010). Macro AUC 0.940 against 0.938, accuracy 0.696 against 0.687.
+  - The gain comes from the confusable benign/pre-malignant classes: `akiec` recall 0.31 → 0.41, `bkl` 0.61 → 0.70, and fewer false melanoma alarms on moles (`nv` → `mel` 181 → 154).
+  - It pays for this on the minority classes it no longer over-predicts: `mel` recall 0.69 → 0.62, `bcc` 0.62 → 0.56, `df` 0.88 → 0.65 (11 of 17 instead of 15).
+  - So with plain argmax, C finds *fewer* melanomas than B. With the melanoma threshold of §6.5, C reaches almost the same melanoma recall as B (0.850 vs 0.862) at a higher macro-F1 (0.560 vs 0.548) and higher malignant recall (0.853 vs 0.840).
+  - The difference to B (+0.010 macro-F1) is about the size of one or two rare-class images, so it needs the 3-seed runs of the final model before it is called significant.
+  - **Early stopping again restores the wrong epoch for our metric.** C's validation loss is lowest at epoch 1 (0.733), so training stops at epoch 6 and restores epoch 1 (val macro-F1 0.574). At epoch 6 val macro-F1 was 0.605. The same happened to Model A. Early stopping on validation macro-F1 is a cheap change worth testing for the final model (§6.5).
 - **Rare classes:** `df` (17 validation images) and `vasc` (21). One image changes their recall by about 5–6 points, so their high recall (0.88 / 0.90) is reported with that caveat.
 
 ## 6.3 Final model on the test split (run once)
@@ -109,6 +122,12 @@ Figures (in `report/figures/`):
 - The other 6 involve moles (`nv` → `bkl` / `mel` / `vasc`, `bkl` → `nv`) and one `akiec` → `df`.
 - 19 of the 20 are confirmed by histology, so label noise is unlikely to explain these particular errors.
 
+Model C's 20 most confident validation mistakes (confidence 0.92–0.99) shift the picture slightly:
+- 6 are moles called `bkl`, the most frequent single pair, on the back, scalp, foot and abdomen.
+- 6 are mix-ups among `akiec`, `bcc` and `bkl` (4 on the face, ages 65–85), as for Model B.
+- 3 are missed melanomas (2 → `nv`, 1 → `bkl`), and 2 are moles called melanoma.
+- 3 of the 20 are `consensus` diagnoses (not histology), and all three involve a mole, where label noise is possible.
+
 ## 6.5 Most common confusion and the proposed fix
 
 - **Most common confusion** (Model B, validation, `top_confusions.csv`): **`nv` → `mel`, 180 images**. That is 18% of all moles, called melanoma.
@@ -140,9 +159,23 @@ Figures (in `report/figures/`):
     - `bkl` recall falls from 0.61 to 0.43, and `nv` recall from 0.71 to 0.61.
     - It therefore makes the most common confusion (`nv` → `mel`) *worse*. This is a deliberate trade, not an accident.
   - **Verdict.** For a screening tool that refers lesions to a dermatologist, 6 extra referrals per melanoma caught is defensible. A tool that must also limit dermatologist workload would choose a higher *t*. The test split applies the same *t* once (Table 6.2).
+  - **Same rule on Model C, the best validation model** (`report/results/validation_m3c.json`).
+    - Limit: 0.574 − 0.02 = 0.554. *t* = 0.20 passes (macro-F1 0.560), *t* = 0.15 fails (0.542). So again **t = 0.20**.
+
+    | Model C | Argmax | Threshold *t* = 0.2 |
+    |---|---:|---:|
+    | Melanoma recall | 0.617 (103 of 167) | **0.850 (142 of 167)** |
+    | Malignant recall | 0.706 | **0.853** |
+    | `mel` precision | 0.350 | 0.275 |
+    | Macro-F1 | 0.574 | 0.560 |
+    | Accuracy | 0.696 | 0.632 |
+
+    - Cost: 39 more melanomas found for 183 more false melanoma alarms (191 → 374), about **4.7 false alarms per extra melanoma**, fewer than the 6 of Model B. The 183 are 144 moles, 29 `bkl`, 9 `akiec`/`bcc` (malignant, still referred) and 1 `df`.
+    - The threshold matters more for C than for B: C's argmax misses more melanomas (64 vs 52), and the threshold brings it back to 25 missed.
+    - This *t* = 0.2 was chosen on the seed-42 Model C. The final model (3 seeds) gets its own sweep on validation before the single test run.
 - **Other fixes not tested:**
   - targeted augmentation of `akiec` / `bkl` / `bcc`;
   - a cost-sensitive loss that encodes the clinical costs directly;
   - early stopping on validation macro-F1 instead of loss (see Model A, §6.2).
 
-*Figure 6.7: melanoma recall, precision and macro-F1 against the threshold, validation split (`report/figures/val_mel_threshold_sweep.png`).*
+*Figure 6.7: melanoma recall, precision and macro-F1 against the threshold, validation split (`report/figures/val_mel_threshold_sweep.png` for Model B, `report/figures/val_resnet50_finetune_mel_threshold_sweep.png` for Model C).*
