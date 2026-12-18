@@ -1,6 +1,6 @@
 # 7. Deployment: inference pipeline and demo *(draft, Youssef)*
 
-> Draft for report section 7. Values marked **⟨TBD⟩** are filled in from `notebooks/06_test_evaluation.ipynb` once the final model is frozen. Every number must match the repository.
+> Draft for report section 7. Values marked **⟨TBD⟩** are filled in from `python -m src.run_evaluation test` once the final model is frozen. Every number must match the repository.
 
 ## 7.1 Saved artefacts
 
@@ -57,7 +57,7 @@ Measured with `python -m src.predict <image> --benchmark 50`: 5 warm-up runs, th
 | Colab T4 GPU | 18.3 ± 1.7 ms | 17.7 ms | 50 | 96.1 MB |
 | Colab CPU (`CUDA_VISIBLE_DEVICES=-1`) | 141.5 ± 9.6 ms | 138.3 ms | 20 | (same file) |
 
-The demo's start-up warm-up (loading the model and tracing the graph) took 11.8 s. Both latencies are well under a second, so the model is fast enough for an interactive demo even without a GPU. Table 7.2 is filled from notebook 06 with the final model.
+The demo's start-up warm-up (loading the model and tracing the graph) took 11.8 s. Both latencies are well under a second, so the model is fast enough for an interactive demo even without a GPU. Table 7.2 is filled from `python -m src.run_evaluation test` with the final model.
 
 ## 7.4 Demo
 

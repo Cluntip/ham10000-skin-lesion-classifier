@@ -1,6 +1,6 @@
 # 6. Results and error analysis *(evaluation part, draft, Youssef)*
 
-> Draft for report section 6. The results table (6.1) is owned with the Tech Lead. The rest is the evaluation work package. Values marked **⟨TBD⟩** come from `notebooks/04_model_evaluation.ipynb` (validation) and `notebooks/06_test_evaluation.ipynb` (test, run **once**).
+> Draft for report section 6. The results table (6.1) is owned with the Tech Lead. The rest is the evaluation work package. Values marked **⟨TBD⟩** come from `python -m src.run_evaluation val` (validation) and `python -m src.run_evaluation test` (test, run **once**).
 
 ## 6.1 Evaluation protocol
 

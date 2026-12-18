@@ -126,6 +126,15 @@ pip install -r app/requirements.txt && python app/app.py   # live demo (--model-
 pytest                                                     # unit tests
 ```
 
+**On Colab** (free T4 GPU), the code is not kept in notebooks: a scratch cell clones the repository and runs the same scripts, for example:
+
+```python
+!git clone https://github.com/Cluntip/ham10000-skin-lesion-classifier.git
+%cd ham10000-skin-lesion-classifier
+!pip install -q -r app/requirements.txt && python data/download.py
+!python -m src.run_evaluation val      # then, for the demo: !python app/app.py --model-dir models/candidate --share
+```
+
 ## 7. Results *(filled in Week 13; test-set numbers for the final model and the baselines)*
 
 | Model | Macro-F1 | Melanoma recall | Accuracy | Params | Notes |

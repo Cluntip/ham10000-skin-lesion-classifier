@@ -1,7 +1,7 @@
 """Run the whole evaluation with one command (validation, or the final test run).
 
-The notebooks used to hold this glue code; now they only call this script, so
-the same steps run the same way in Colab, in a terminal or on a server::
+All the evaluation steps live here as plain Python, so they run the same way
+in a Colab cell (``!python -m src.run_evaluation val``), a terminal or a server::
 
     python -m src.run_evaluation val                  # every model on the validation split
     python -m src.run_evaluation val --no-train       # only models whose checkpoints exist
