@@ -18,6 +18,10 @@ data/processed/
 experiments/checkpoints/
 experiments/tensorboard/
 wandb/
+# Evaluation outputs (re-created by src/evaluate.py) and trained model files
+# (shared as release assets / Drive, they are too large for git)
+experiments/eval/
+models/**/*.keras
 
 # Secrets and OS / editor files
 kaggle.json
