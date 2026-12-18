@@ -74,7 +74,7 @@ Figures (in `report/figures/`):
   - `mel` has the lowest one-vs-rest AUC of Model B (0.853 against 0.905–0.998 for the other classes): melanoma is the hardest class to *rank*, not only to classify.
 - **Fine-tuning (Model C) gives a small gain, and it is the best model on validation.**
   - Macro-F1 0.574 against 0.564 for B (+0.010). Macro AUC 0.940 against 0.938, accuracy 0.696 against 0.687.
-  - The gain comes from the confusable benign/pre-malignant classes: `akiec` recall 0.31 → 0.41, `bkl` 0.61 → 0.70, and fewer false melanoma alarms on moles (`nv` → `mel` 181 → 154).
+  - The gain comes from the confusable benign/pre-malignant classes: `akiec` recall 0.31 → 0.41, `bkl` 0.61 → 0.70, and fewer false melanoma alarms on moles (`nv` → `mel` 180 → 154).
   - It pays for this on the minority classes it no longer over-predicts: `mel` recall 0.69 → 0.62, `bcc` 0.62 → 0.56, `df` 0.88 → 0.65 (11 of 17 instead of 15).
   - So with plain argmax, C finds *fewer* melanomas than B. With the melanoma threshold of §6.5, C reaches almost the same melanoma recall as B (0.850 vs 0.862) at a higher macro-F1 (0.560 vs 0.548) and higher malignant recall (0.853 vs 0.840).
   - The difference to B (+0.010 macro-F1) is about the size of one or two rare-class images, so it needs the 3-seed runs of the final model before it is called significant.
