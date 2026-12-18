@@ -6,7 +6,7 @@ import pytest
 import tensorflow as tf
 
 from src.config import load_config
-from src.models import build_model, build_resnet50_frozen
+from src.models import build_model, build_resnet50_frozen, load_model_from_weights
 from src.train import build_optimizer
 
 
@@ -71,3 +71,13 @@ def test_model_c_loads_model_b_and_fine_tunes_only_the_last_block(tmp_path):
     np.testing.assert_array_equal(moving_mean.numpy(), mean_before)
     assert not np.array_equal(last_kernel.numpy(), last_before)
     assert not np.array_equal(classifier_kernel.numpy(), classifier_before)
+
+    fine_tuned = tmp_path / "model_c.weights.h5"
+    model.save_weights(fine_tuned)
+    checkpoint.unlink()
+    reloaded = load_model_from_weights(config, fine_tuned)
+    np.testing.assert_allclose(
+        reloaded(images, training=False).numpy(),
+        model(images, training=False).numpy(),
+        atol=1e-6,
+    )

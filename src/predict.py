@@ -88,10 +88,8 @@ def export_from_weights(config: dict, weights_path: str | Path, model_dir: str |
         The folder the artefacts were written to.
     """
     from src import models
-    from src.config import resolve_path
 
-    model = models.build_model(config)
-    model.load_weights(resolve_path(weights_path))
+    model = models.load_model_from_weights(config, weights_path)
     return save_artifacts(model, config, model_dir)
 
 

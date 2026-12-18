@@ -9,6 +9,7 @@ Owners: Tech Lead (baselines and Model A), Model Architect (Models B and C).
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Callable
 
 import keras
@@ -210,3 +211,14 @@ def build_model(config: dict) -> keras.Model:
     if name not in MODEL_BUILDERS:
         raise ValueError(f"Unknown model {name!r}; choose from {sorted(MODEL_BUILDERS)}.")
     return MODEL_BUILDERS[name](config)
+
+
+def load_model_from_weights(config: dict, weights_path: str | Path) -> keras.Model:
+    """Restore a complete checkpoint for inference and evaluation."""
+    path = resolve_path(weights_path)
+    if config["model"]["name"] in {"resnet50_finetune", "resnet50_frozen"}:
+        model = build_resnet50_frozen(config, weights=None)
+    else:
+        model = build_model(config)
+    model.load_weights(path)
+    return model

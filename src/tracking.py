@@ -457,7 +457,7 @@ def record_to_row(record: dict) -> dict:
     hyper = {
         key: value
         for key, value in flatten(config).items()
-        if key.split(".")[0] in ("model", "train") or key in ("data.image_size", "data.augmentation", "data.class_weights")
+        if key.split(".")[0] in ("model", "train") or key in ("data.image_size", "data.augmentation", "data.class_weights", "data.class_weight_power")
     }
     row = {
         **{key: record.get(key, "") for key in (

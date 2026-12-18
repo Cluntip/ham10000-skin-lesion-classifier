@@ -268,10 +268,14 @@ def _class_weights(train: pd.DataFrame, config: dict) -> dict[int, float]:
     counts = train["dx"].value_counts().reindex(classes, fill_value=0)
     if counts.eq(0).any():
         raise ValueError(f"Training split lacks diagnosis labels: {counts[counts.eq(0)].index.tolist()}")
-    return {
-        index: len(train) / (len(classes) * count)
-        for index, count in enumerate(counts)
-    }
+    power = float(config["data"].get("class_weight_power", 1.0))
+    if not 0.0 <= power <= 1.0:
+        raise ValueError("data.class_weight_power must be between 0 and 1.")
+    weights = (len(train) / (len(classes) * counts.to_numpy())) ** power
+    if power != 1.0:
+        # Keep the average training-example weight at one.
+        weights /= np.average(weights, weights=counts.to_numpy())
+    return dict(enumerate(weights.tolist()))
 
 
 def _prepare_metadata(metadata: pd.DataFrame, config: dict) -> pd.DataFrame:
