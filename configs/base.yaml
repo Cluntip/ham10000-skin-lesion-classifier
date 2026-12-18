@@ -24,6 +24,7 @@ data:
     stratify_by: dx
   class_weights: true             # training only
   augmentation: true              # training only
+  input_pipeline: cached          # cached training images + model-side augmentation; legacy for comparison
 
 model:
   name: custom_cnn                # majority | logreg | custom_cnn | resnet50_frozen | resnet50_finetune

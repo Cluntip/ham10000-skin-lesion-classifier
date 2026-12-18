@@ -1,0 +1,183 @@
+{
+  "run_id": "20261218-105948_ghada_t6_legacy_cpu64_s42",
+  "date": "2026-12-18T10:59:48",
+  "author": "Ghada",
+  "study": "input_pipeline",
+  "studies": [
+    "input_pipeline"
+  ],
+  "factor": "data.input_pipeline",
+  "factor_value": "legacy",
+  "model": "custom_cnn",
+  "seed": 42,
+  "config_file": "configs/base.yaml",
+  "setup_hash": "c1fb8922fb",
+  "git_commit": "5c8043e+dirty",
+  "environment": {
+    "python": "3.12.0",
+    "tensorflow": "2.21.0",
+    "keras": "3.12.0",
+    "numpy": "2.1.3",
+    "pandas": "2.2.2",
+    "scikit-learn": "1.4.2",
+    "gpu": "none"
+  },
+  "train_time_s": 526.3,
+  "params": {
+    "total": 258247,
+    "trainable": 258247,
+    "non_trainable": 0
+  },
+  "summary": {
+    "epochs_trained": 6,
+    "best_epoch": 1,
+    "train_accuracy": 0.22051063179969788,
+    "train_loss": 1.9389528036117554,
+    "train_macro_f1": 0.11798516660928726,
+    "val_accuracy": 0.6058588624000549,
+    "val_loss": 1.2704254388809204,
+    "val_macro_f1": 0.12446451187133789,
+    "train_epoch_seconds": 75.5502462000004,
+    "generalization_gap": -0.668527364730835,
+    "val_precision_akiec": 0.0,
+    "val_precision_bcc": 0.0,
+    "val_precision_bkl": 0.0,
+    "val_precision_df": 0.0,
+    "val_precision_mel": 0.0,
+    "val_precision_nv": 0.7440132122213047,
+    "val_precision_vasc": 0.0313588850174216,
+    "val_recall_akiec": 0.0,
+    "val_recall_bcc": 0.0,
+    "val_recall_bkl": 0.0,
+    "val_recall_df": 0.0,
+    "val_recall_mel": 0.0,
+    "val_recall_nv": 0.8956262425447317,
+    "val_recall_vasc": 0.42857142857142855,
+    "val_f1_akiec": 0.0,
+    "val_f1_bcc": 0.0,
+    "val_f1_bkl": 0.0,
+    "val_f1_df": 0.0,
+    "val_f1_mel": 0.0,
+    "val_f1_nv": 0.8128101037437979,
+    "val_f1_vasc": 0.05844155844155844,
+    "val_support_akiec": 49.0,
+    "val_support_bcc": 77.0,
+    "val_support_bkl": 165.0,
+    "val_support_df": 17.0,
+    "val_support_mel": 167.0,
+    "val_support_nv": 1006.0,
+    "val_support_vasc": 21.0
+  },
+  "fit_diagnosis": "underfitting / not converged",
+  "notes": "Model A. Full seed-42 train and validation splits. Local CPU, 64x64, six epochs, TensorFlow intra/inter-op threads 6/2, OMP_NUM_THREADS=6.",
+  "history": {
+    "accuracy": [
+      0.22051063179969788,
+      0.39580658078193665,
+      0.3441734313964844,
+      0.4220510721206665,
+      0.34374552965164185,
+      0.39195549488067627
+    ],
+    "loss": [
+      1.9389528036117554,
+      1.8461800813674927,
+      1.8272420167922974,
+      1.7778488397598267,
+      1.766727328300476,
+      1.7391114234924316
+    ],
+    "macro_f1": [
+      0.11798516660928726,
+      0.17288948595523834,
+      0.1516515463590622,
+      0.17161917686462402,
+      0.16427858173847198,
+      0.1891903430223465
+    ],
+    "val_accuracy": [
+      0.6058588624000549,
+      0.555259644985199,
+      0.5565912127494812,
+      0.40213048458099365,
+      0.12450066208839417,
+      0.2563248872756958
+    ],
+    "val_loss": [
+      1.2704254388809204,
+      1.339118480682373,
+      1.3598442077636719,
+      1.705348253250122,
+      1.8717060089111328,
+      1.5501118898391724
+    ],
+    "val_macro_f1": [
+      0.12446451187133789,
+      0.14202702045440674,
+      0.16493496298789978,
+      0.14530828595161438,
+      0.08267770707607269,
+      0.16821454465389252
+    ],
+    "epoch_seconds": [
+      75.5502462000004,
+      76.95546180004021,
+      90.55840310000349,
+      106.13499970000703,
+      70.06799829995725,
+      105.05888019996928
+    ]
+  },
+  "config": {
+    "experiment": {
+      "name": "ghada_t6_legacy_cpu64",
+      "seed": 42,
+      "study": "input_pipeline"
+    },
+    "data": {
+      "raw_dir": "data/raw",
+      "processed_dir": "data/processed",
+      "metadata_file": "HAM10000_metadata.csv",
+      "image_size": [
+        64,
+        64
+      ],
+      "classes": [
+        "akiec",
+        "bcc",
+        "bkl",
+        "df",
+        "mel",
+        "nv",
+        "vasc"
+      ],
+      "split": {
+        "seed": 42,
+        "train": 0.7,
+        "val": 0.15,
+        "test": 0.15,
+        "group_by": "lesion_id",
+        "stratify_by": "dx"
+      },
+      "class_weights": true,
+      "augmentation": true,
+      "input_pipeline": "legacy"
+    },
+    "model": {
+      "name": "custom_cnn",
+      "dropout": 0.3
+    },
+    "train": {
+      "optimizer": "adam",
+      "learning_rate": 0.001,
+      "momentum": 0.9,
+      "batch_size": 32,
+      "epochs": 6,
+      "early_stopping_patience": 5
+    },
+    "paths": {
+      "experiments_dir": "experiments",
+      "models_dir": "models"
+    }
+  }
+}

@@ -181,17 +181,31 @@ def load_image(path: str | tf.Tensor, config: dict) -> tf.Tensor:
     return preprocess_image(image, config)
 
 
-def make_datasets(config: dict) -> dict[str, tf.data.Dataset]:
-    """Build batched ``tf.data`` pipelines for every split.
+def training_augmentation(seed: int) -> tf.keras.Sequential:
+    """Build the seeded, shape-preserving training transforms."""
+    import tensorflow as tf
 
-    Augmentation (if enabled) is applied to the training split only.
+    return tf.keras.Sequential([
+        tf.keras.layers.RandomFlip("horizontal", seed=seed),
+        tf.keras.layers.RandomRotation(0.025, fill_mode="reflect", seed=seed + 1),
+    ], name="training_augmentation")
+
+
+def make_datasets(
+    config: dict,
+    *,
+    splits: tuple[str, ...] = ("train", "val", "test"),
+    augment_in_model: bool = False,
+) -> dict[str, tf.data.Dataset]:
+    """Build batched ``tf.data`` pipelines for every split.
 
     Args:
         config: The project configuration.
+        splits: Splits for which to construct datasets.
+        augment_in_model: Leave augmentation to the training model.
 
     Returns:
-        A dictionary with keys ``"train"``, ``"val"`` and ``"test"``; each
-        yields ``(images, one_hot_labels)`` batches.
+        Each requested split yields ``(images, one_hot_labels)`` batches.
     """
     import tensorflow as tf
 
@@ -200,23 +214,38 @@ def make_datasets(config: dict) -> dict[str, tf.data.Dataset]:
     class_ids = {name: index for index, name in enumerate(classes)}
     seed = config["experiment"]["seed"]
     batch_size = config["train"]["batch_size"]
+    pipeline = data_cfg.get("input_pipeline", "legacy")
+    if pipeline not in {"cached", "legacy"}:
+        raise ValueError("data.input_pipeline must be 'cached' or 'legacy'.")
 
     def decode(path, label):
         return load_image(path, config), tf.one_hot(label, len(classes))
 
+    def decode_for_cache(path, label):
+        image = load_image(path, config)
+        return tf.cast(tf.round(image * 255.0), tf.uint8), label
+
+    def restore_batch(images, labels):
+        return tf.image.convert_image_dtype(images, tf.float32), tf.one_hot(labels, len(classes))
+
     datasets = {}
-    for name, frame in _prepared_splits(config).items():
+    prepared = _prepared_splits(config)
+    for name in splits:
+        frame = prepared[name]
         paths = frame["image_path"].map(str).tolist()
         labels = frame["dx"].map(class_ids).to_numpy(dtype=np.int32)
         dataset = tf.data.Dataset.from_tensor_slices((paths, labels))
+        cache_training = name == "train" and pipeline == "cached"
+        if cache_training:
+            dataset = dataset.map(decode_for_cache, num_parallel_calls=tf.data.AUTOTUNE).cache()
         if name == "train":
             dataset = dataset.shuffle(len(frame), seed=seed, reshuffle_each_iteration=True)
-        dataset = dataset.map(decode, num_parallel_calls=tf.data.AUTOTUNE).batch(batch_size)
-        if name == "train" and data_cfg["augmentation"]:
-            augmentation = tf.keras.Sequential([
-                tf.keras.layers.RandomFlip("horizontal", seed=seed),
-                tf.keras.layers.RandomRotation(0.025, fill_mode="reflect", seed=seed + 1),
-            ])
+        if cache_training:
+            dataset = dataset.batch(batch_size).map(restore_batch, num_parallel_calls=tf.data.AUTOTUNE)
+        else:
+            dataset = dataset.map(decode, num_parallel_calls=tf.data.AUTOTUNE).batch(batch_size)
+        if name == "train" and data_cfg["augmentation"] and not augment_in_model:
+            augmentation = training_augmentation(seed)
             dataset = dataset.map(lambda images, labels: (augmentation(images, training=True), labels))
         datasets[name] = dataset.prefetch(tf.data.AUTOTUNE)
     return datasets

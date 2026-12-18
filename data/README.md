@@ -59,12 +59,30 @@ manifest available.
 python -m src.data --config configs/base.yaml --save-split --set data.raw_dir=data/processed/smoke data.processed_dir=data/processed/smoke
 ```
 
-The pipeline removes exact repeated metadata rows. It retains rows with missing
-optional demographic fields because the model uses images alone. Missing
-required identifiers or labels, duplicate image IDs after deduplication,
-ambiguous image filenames, conflicting lesion labels, and missing images require
-investigation. The audit also decodes each matched image and reports unreadable
-files. The source dataset stays intact.
+### Cleaning decisions
+
+- **Missing values.** Metadata preparation trims `image_id`, `lesion_id`, and `dx`.
+  The pipeline stops on null or blank values in those fields. They are needed
+  to find the file, group views of a lesion, and assign its target class.
+  It also stops when metadata has no matching image. The audit reports
+  unmatched files and decodes each matched image to check readability.
+- **Duplicate records and images.** Exact repeated metadata rows are dropped
+  from the in-memory table so they contribute one example. Remaining
+  repeated image IDs and multiple files with the same filename stem raise
+  errors because the intended record or file is ambiguous. Duplicate
+  detection uses rows and image IDs. The loader has no byte-hash or visual
+  similarity check for copies with different IDs. The raw files and CSV
+  stay intact.
+- **Repeated lesion IDs.** A lesion can have several distinct images.
+  The splitter keeps all its views and assigns the whole lesion to one
+  split to keep related images out of the holdouts. A lesion with
+  conflicting diagnoses raises an error because the group cannot be
+  stratified reliably.
+- **Optional metadata.** Age, sex, localization, and diagnosis provenance
+  are retained in the metadata for auditing. All model inputs use RGB
+  images, so inference does not depend on optional fields that may be
+  missing. Imputing those fields would add unused data, and dropping
+  their rows would discard usable images.
 
 Splitting balances per-diagnosis image counts against the configured ratios
 while assigning each lesion as a group. It reserves a training lesion per
@@ -74,15 +92,27 @@ sizes. The split is reproducible from the CSV and config. Experiment
 configurations inherit `data.split.seed: 42` from `configs/base.yaml`, so
 varying `experiment.seed` preserves the split assignments.
 
+### Input pipeline
+
 `src.data.make_datasets` returns lazy batched TensorFlow datasets keyed by
-`train`, `val`, and `test`. Images are RGB, resized bilinearly to the
-configured size (currently 224 x 224), and emitted as float32 in [0, 1].
-Labels are one-hot in YAML order, `akiec, bcc, bkl, df, mel, nv, vasc`.
-Training and inference both call `src.data.load_image` to decode files and
-apply the same preprocessing. Confirm the configured size and the transfer model's input adapter with
-the Model Architect. Train-only weights use N / (K * n_class) from the training
-split. Train-only augmentation applies horizontal flips and rotations up to
-9 degrees in either direction with reflection padding on the fly.
+`train`, `val`, and `test`. It uses the same RGB decoder and bilinear
+resize as inference. Images are emitted as float32 in [0, 1] at the
+configured size (224 × 224 by default), with one-hot labels in YAML order.
+Train-only class weights use N / (K × n_class) from the training split.
+
+With `data.input_pipeline: cached`, each training image is decoded and
+resized once per fit. The in-memory cache stores the rounded uint8 image
+before shuffling and restores float32 batches after shuffling. Rounding
+changes a resized training pixel by at most 0.5/255, up to floating-point
+roundoff. The full 224 × 224 training split uses about 1 GiB for cached
+RGB pixels. Validation and test use the original float32 preprocessing.
+
+The training entry point applies horizontal flips and rotations up to
+9 degrees in either direction with reflection padding in the model's
+training graph, where TensorFlow can place them on a GPU. Validation
+and inference bypass the random transforms. Use `data.input_pipeline: legacy`
+to run the uncached, dataset-side augmentation path for comparison or
+on machines with limited RAM.
 
 ## Local findings
 
@@ -113,26 +143,19 @@ zero unmatched files or metadata rows. All 10,015 images decoded as
 
 ## Ablations
 
-Use the same model, split, seed, and training settings across these runs.
-Compare B with A for class weighting and C with A for augmentation. D adds
-a comparison with both enabled. Run after the baselines and CNN are available.
-
-| Run | data.class_weights | data.augmentation |
-|---|---|---|
-| A | false | false |
-| B | true | false |
-| C | false | true |
-| D | true | true |
-
-Example invocation for run A:
+Use the same Model A configuration, split, seed, and training settings for
+both runs of each study. Hold augmentation on when varying
+`data.class_weights`. Hold class weights on when varying `data.augmentation`.
+Keep the test split for final evaluation.
 
 ```bash
-python -m src.train --config configs/base.yaml --set data.class_weights=false data.augmentation=false
+export EXPERIMENT_AUTHOR=Ghada
+python -m src.train --config configs/base.yaml --validation-report --factor data.class_weights \
+  --set experiment.study=class_weights experiment.name=class_weights_off data.class_weights=false
 ```
 
-Log the run ID, date, author, model, configuration, seed, elapsed time,
-parameter count, and training and validation metrics in the team experiment
-log. Compare validation macro-F1, accuracy, and per-class precision, recall,
-and F1. Keep the test split for final evaluation. The report should include
-the observed audit and ablation results, the work-package contribution, and
-where AI coding assistance was used.
+The tracker saves full settings, seed, epoch timings, and training curves.
+`--validation-report` adds per-class precision, recall, F1, and support for
+the restored best validation-loss epoch. See the
+[data engineering results](../report/data_engineering_results.md) for the
+local runs and exact settings.
