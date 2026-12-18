@@ -19,7 +19,7 @@ This rebuilds the architecture with `models.build_model(config)`, loads the weig
 | `final_model.keras` | Architecture + weights, including the ResNet-50 pixel preprocessing (a `Rescaling` layer inside the model) | Loads with `keras.models.load_model` in a fresh process, with no Python code from training |
 | `inference_config.json` | The training configuration: image size, class order, model name | Gives inference the same resize and the same label order as training |
 
-The images need no fitted preprocessing object (scaler or encoder). The pixel scaling is fixed and lives in `src/data.py:load_image`. Training and inference both call that function, so the preprocessing exists in one place only. A round-trip check (notebook 04, step 6) evaluates the exported file on the validation split and asserts the same macro-F1 as the original weights.
+The images need no fitted preprocessing object (scaler or encoder). The pixel scaling is fixed and lives in `src/data.py:load_image`. Training and inference both call that function, so the preprocessing exists in one place only. A round-trip check (`python -m src.run_evaluation val`, step 5) evaluates the exported file on the validation split and asserts the same macro-F1 as the original weights.
 
 For a ResNet-50 model the file is about 96 MB (96.1 MB measured for Model B), close to GitHub's 100 MB file limit. It is therefore attached to the `v1.0` release and not committed to git (`.gitignore` excludes `models/**/*.keras`).
 
