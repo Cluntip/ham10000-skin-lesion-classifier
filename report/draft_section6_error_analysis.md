@@ -134,9 +134,28 @@ Model C's 20 most confident validation mistakes (confidence 0.92–0.99) shift t
   - Next come `nv` → `bkl` (62), `bkl` → `mel` (31), `nv` → `df` (27), `mel` → `bkl` (20) and `mel` → `nv` (16).
   - So the model's main error is a **false melanoma alarm on a benign mole**, not a missed melanoma.
   - The likely cause is the class weights used in training: `nv` 0.21 against `mel` 1.29. A `mel` mistake costs the model about 6× more than an `nv` mistake, so it leans towards `mel`. Model A shows the same effect even more strongly (348 moles called melanoma).
-- **Fix for this confusion (proposed, not tested): weaken the class weights.**
-  - Use the square root of the balanced weights, or no weights plus a post-hoc correction of the class priors.
-  - Weights are a training choice, so testing this needs a re-training run and belongs to the Tech Lead / Experimentation Engineer. Their final-model runs can check whether `nv` → `mel` shrinks without losing melanoma recall.
+- **Fix for this confusion, tested: train without class weights** (19 Dec, `configs/resnet50_frozen_no_class_weights.yaml`).
+  - Model B trained twice with the same code, seed (42) and GPU (laptop RTX 3050 Ti), only `data.class_weights` changed. Both runs are in `experiments/experiment_log.csv` (author Youssef); metrics in `report/results/class_weights/`.
+
+    | Model B, validation | With class weights | Without class weights |
+    |---|---:|---:|
+    | `nv` → `mel` (moles called melanoma) | 172 | **20** |
+    | `mel` → `nv` (melanomas called moles) | 22 | 78 |
+    | Melanoma recall | **0.623** | 0.347 |
+    | Malignant recall | **0.720** | 0.532 |
+    | Macro-F1 | **0.555** | 0.517 |
+    | Balanced accuracy | **0.671** | 0.494 |
+    | Accuracy | 0.692 | **0.777** |
+    | Macro AUC | 0.934 | 0.939 |
+    | Recall `df` / `vasc` | 0.76 / 0.95 | 0.00 / 0.67 |
+
+  - **The cause is confirmed:** without class weights the most common confusion almost disappears (172 → 20).
+  - **But the fix is worse overall.** The model now leans towards `nv` instead: 78 melanomas are called moles, melanoma recall halves, the rare `df` class is never found, and macro-F1 drops by 0.038. Only accuracy rises, because `nv` is 67 % of the data (the same trap as the MLP baseline).
+  - **Decision: keep the class weights.** The false alarms on moles are the price of finding melanomas, and the melanoma threshold below is the controlled way to move along that trade-off. A middle ground (for example the square root of the balanced weights) was not tested.
+  - The two runs are single-seed. The run with weights scores 0.555 here, against 0.564 for the 11 Dec Model B checkpoint: the data pipeline changed since (PR #9) and GPU training is not bit-exact, which is why both arms were re-run with the same code instead of comparing with the old checkpoint. Without weights, early stopping restored epoch 4 of 9.
+
+*Figure 6.8: confusion matrices of Model B with and without class weights, validation (`report/figures/val_class_weights_on_confusion_matrix.png`, `val_class_weights_off_confusion_matrix.png`).*
+
 - **Tested fix, for the opposite and more costly error (missed melanomas): a lower decision threshold for melanoma.**
   - **Rule.** Missing a melanoma costs far more than an extra biopsy. So instead of predicting the most probable class, the model predicts `mel` as soon as P(mel) ≥ *t*. Otherwise it keeps its most probable class.
   - **How *t* is chosen.** On the **validation** split, by a rule fixed in advance: the highest melanoma recall among the thresholds whose macro-F1 drops by at most 0.02 (`threshold_sweep`, `choose_threshold`).

@@ -99,3 +99,19 @@ The example images include a correctly classified melanoma and a **known failure
 - The model was trained on dermatoscopic images from two sites. A phone photo or an image from another dermatoscope is outside that distribution, and the confidence shown does not warn about it.
 - The probabilities are not calibrated, so "70 %" is a score, not a clinical probability.
 - The 0.30 referral threshold is a design choice for the demo. It was not validated clinically.
+
+## 7.x A smaller model (measured on validation)
+
+`python -m src.compress` converts the exported model to TensorFlow Lite, scores each version on the validation split with the same preprocessing as training (`src.data.load_image`) and times it on the CPU (laptop Ryzen 7 4800H, 50 runs, image reading included). Model C, 19 Dec, `report/results/compression_m3c.json`:
+
+| Version | Size on disk | Macro-F1 (val) | Same predicted class as Keras | CPU time per image |
+|---|---:|---:|---:|---:|
+| Keras `final_model.keras` | 96.1 MB | 0.574 | 100 % | 92.7 ± 12.8 ms |
+| TFLite float32 | 95.0 MB | 0.575 | 99.9 % | 86.6 ms |
+| TFLite float16 weights | 47.6 MB | 0.575 | 99.9 % | 87.7 ms |
+| TFLite int8 weights (dynamic range) | **24.2 MB** | **0.574** | 97.3 % | 100.0 ms |
+
+- Storing the weights as 8-bit integers makes the model **4× smaller with no loss of macro-F1**.
+- It is not faster on this CPU: with dynamic-range quantization only the weights are int8, the activations stay in floating point, so the CPU converts between the two. The float TFLite versions are about 6 % faster than Keras.
+- The demo keeps the Keras model (93 ms is already fast enough); the int8 file is the option for a phone or a small server.
+- Converting a hand-written `tf.function` gave NaN outputs for ResNet-50 in TF 2.21; `TFLiteConverter.from_keras_model` reproduces the Keras probabilities, and `TFLiteModel` refuses NaN outputs.
