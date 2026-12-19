@@ -119,6 +119,7 @@ python -m src.evaluate --config configs/resnet50_frozen.yaml --weights experimen
 python -m src.evaluate --config configs/base.yaml --summary                     # side-by-side comparison of all evaluated models
 python -m src.run_evaluation val                          # whole validation evaluation in one command (all models, comparison, threshold, export)
 python -m src.predict --export-weights <w>.weights.h5 --config <cfg>.yaml        # final checkpoint -> models/final_model.keras
+python -m src.run_evaluation threshold --config <cfg>.yaml --weights <w42>  # final model's melanoma threshold, on validation
 python -m src.run_evaluation test --config <cfg>.yaml --weights 42=<w42> 7=<w7> 123=<w123> --rehearse  # same steps on validation: check the command first
 python -m src.run_evaluation test --config <cfg>.yaml --weights 42=<w42> 7=<w7> 123=<w123> --confirm-final  # final model + baselines on the test split (once)
 python -m src.predict path/to/image.jpg                    # single-image prediction

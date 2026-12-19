@@ -73,8 +73,8 @@ All of these come from `src.evaluate.compute_metrics`.
 |---|---|
 | 1 (Week 9) ✅ | This plan; `evaluate.py` (all metrics, plots, error tables) with unit tests; `predict.py` (save/load, prediction, benchmark, warm-up); the Gradio demo; the artefact contract. Everything tested on a Colab T4: all tests pass, and the demo launched with a dummy model. |
 | 2 (Week 10) ✅ (learned baseline pending) | `evaluate.py` connected to Ghada's pipeline. Majority baseline measured on the validation set; logistic-regression baseline measured as soon as Ammar's probabilities exist. Comparison table in `experiments/eval/summary_val.csv`. |
-| 3 (Week 12) ✅ tooling, 🔄 run | Every evaluation saves its predictions; `compare_models` puts all models side by side; `FAILURE_CATEGORIES`; `--weights` for the team's checkpoints; demo `--model-dir`; `python -m src.run_evaluation val` evaluates the baselines and Models A/B/C on validation in one command. To do: the Colab run with the real checkpoints. |
-| 4 (Week 13) ✅ tooling | Melanoma threshold fix (`threshold_sweep`, `choose_threshold`, `--mel-threshold`), `summarize_seeds` (mean ± std), `predict.py --export-weights`, `python -m src.run_evaluation test` (test split once, final model + baselines, error analysis, benchmark), CI for the tests, report drafts `report/draft_section6_error_analysis.md` and `report/draft_section7_deployment.md`. To do: the one test run once the final model is frozen, then fill in the error analysis. |
+| 3 (Week 12) ✅ | Every evaluation saves its predictions; `compare_models` puts all models side by side; `FAILURE_CATEGORIES`; `--weights` for the team's checkpoints; demo `--model-dir`; `python -m src.run_evaluation val` evaluates the baselines and Models A/B/C on validation in one command. Run done: baselines, A and B on a Colab T4 (17 Dec), Model C on the laptop GPU (18 Dec); results in section 8. |
+| 4 (Week 13) ✅ tooling | Melanoma threshold fix (`threshold_sweep`, `choose_threshold`, `--mel-threshold`), `summarize_seeds` (mean ± std), `predict.py --export-weights`, `python -m src.run_evaluation test` (test split once, final model + baselines, error analysis, benchmark), CI for the tests, report drafts `report/draft_section6_error_analysis.md` and `report/draft_section7_deployment.md`. Added 19 Dec: `run_evaluation threshold` (the final model's own melanoma threshold, on validation), `run_evaluation test --rehearse` (the whole test command run on validation first; rehearsed with Model C), `src/compress.py` (smaller TFLite versions, measured on validation). To do: the one test run once the final model is frozen, then fill in the error analysis (checklist in section 9). |
 | Week 14 | Live demo, including a failure case. |
 
 ## 7. Baseline results (validation split)
@@ -147,3 +147,16 @@ After each run, `compare_models` refreshes `experiments/eval/comparison_val/` fr
 - **Model A.** Early stopping on validation loss restored epoch 7 (val macro-F1 0.262), while epoch 12 reached 0.320. That points to early stopping on macro-F1 for the final runs; reported to the Tech Lead.
 
 Note: an earlier draft of this section used an EfficientNet-B0 "temporary model". It was removed because the spec (section 8) allows only VGG16 or ResNet-50 as pretrained models.
+
+## 9. Final run checklist (Milestone 4 and Week 14)
+
+Each step needs the one before it. Steps 1 and 2 belong to other roles; the rest are mine.
+
+1. **Model C on `main`** (Marwan / Ammar): merge `feature/resnet50-transfer-learning`.
+2. **Final model frozen** (Ammar, Tech Lead): the final config chosen on validation and trained with 3 seeds (42, 7, 123), saved with `--save-weights experiments/checkpoints/final_seed<seed>.weights.h5`.
+3. **Its melanoma threshold, on validation:** `python -m src.run_evaluation threshold --config <cfg> [--set ...] --weights experiments/checkpoints/final_seed42.weights.h5`. The rule is fixed (highest melanoma recall within 0.02 macro-F1 of argmax).
+4. **Rehearsal:** the test command with `--rehearse` instead of `--confirm-final`. It runs every step on validation, so the real run cannot fail halfway.
+5. **The one test run:** the same command with `--confirm-final` and `--mel-threshold <t from step 3>`. Nothing is changed after this point.
+6. **Error analysis:** fill `failure_category` in `experiments/eval/final_s42_test/worst_errors.csv` for the 20 most confident errors, with the categories of section 4; count them with `failure_category_counts`; write section 6 of the report with the test numbers (mean ± std over the seeds) next to the baselines.
+7. **Deployment:** `models/final_model.keras` is written by step 5. Take new demo screenshots, including one failure case, and fill the final numbers in section 7. Optionally `python -m src.compress --model-dir models` for the smaller versions.
+8. **Release:** the Tech Lead tags `v1.0` with the report PDF and slides in `report/`.

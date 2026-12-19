@@ -111,3 +111,19 @@ def test_rehearsal_evaluates_on_validation_only(tmp_path, monkeypatch, commands)
     assert exports == ["experiments/rehearsal_model"]
     assert out.name == "comparison_rehearsal_val"
     assert (comp / "summary.csv").read_text() == "x"  # the real validation comparison is back
+
+
+def test_threshold_command_evaluates_on_validation(tmp_path, monkeypatch, commands):
+    make_repo(tmp_path, monkeypatch, ["w.weights.h5"])
+    chosen = {}
+    monkeypatch.setattr(re_, "choose_mel_threshold", lambda name, cfg, extra, root: chosen.update(name=name) or {})
+    re_.main(["threshold", "--config", "configs/base.yaml", "--weights", "w.weights.h5"])
+    assert commands[0][commands[0].index("--split") + 1] == "val"
+    assert chosen == {"name": "final_s42"}
+
+
+def test_threshold_command_needs_the_checkpoint(tmp_path, monkeypatch, commands):
+    make_repo(tmp_path, monkeypatch, [])
+    with pytest.raises(FileNotFoundError):
+        re_.main(["threshold", "--config", "configs/base.yaml", "--weights", "missing.weights.h5"])
+    assert commands == []

@@ -11,6 +11,8 @@ in a Colab cell (``!python -m src.run_evaluation val``), a terminal or a server:
                   7=experiments/checkpoints/final_seed7.weights.h5 \\
                   123=experiments/checkpoints/final_seed123.weights.h5 \\
         --confirm-final
+    python -m src.run_evaluation threshold --config configs/resnet50_finetune.yaml \
+        --set model.frozen_weights=... --weights experiments/checkpoints/final_seed42.weights.h5
     python -m src.run_evaluation test ... --rehearse  # same steps on validation, before the real run
 
 ``val`` (Milestone 3-4, used for every decision):
@@ -23,6 +25,10 @@ in a Colab cell (``!python -m src.run_evaluation val``), a terminal or a server:
 5. Exports the best model to ``models/candidate/``, checks the export gives
    the same metrics, and times it on GPU and on CPU.
 6. Copies two demo examples and writes ``results.json`` for the report.
+
+``threshold`` (validation only): evaluates one checkpoint, normally the final
+model, and chooses its melanoma threshold with the same fixed rule as ``val``.
+Its result is the ``--mel-threshold`` of the test run.
 
 ``test`` (run ONCE, after the final model and threshold are frozen on
 validation): evaluates every seed of the final model and the baselines on the
@@ -407,6 +413,25 @@ def run_test(cfg: str, extra: Sequence[str], seed_weights: dict[int, str], mel_t
     return comp
 
 
+def run_threshold(cfg: str, extra: Sequence[str], weights: str, name: str) -> dict:
+    """Evaluate one checkpoint on validation and choose its melanoma threshold.
+
+    Args:
+        cfg: The model's training config.
+        extra: Its ``--set`` overrides.
+        weights: The ``.weights.h5`` checkpoint.
+        name: Evaluation name (folder ``experiments/eval/<name>_val``).
+
+    Returns:
+        See :func:`choose_mel_threshold`.
+    """
+    if not (ROOT / weights).exists():
+        raise FileNotFoundError(f"Missing checkpoint: {weights}")
+    run(["-m", "src.evaluate", "--config", cfg, *overrides(extra), "--weights", weights, "--name", name,
+         "--split", "val"])
+    return choose_mel_threshold(name, cfg, extra, ROOT / EVAL)
+
+
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     """Parse the command-line arguments."""
     parser = argparse.ArgumentParser(description="Run the whole evaluation with one command.")
@@ -414,6 +439,11 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     val = sub.add_parser("val", help="Every model on the validation split (all decisions are made here).")
     val.add_argument("--no-train", action="store_true", help="Do not re-train models whose checkpoint is missing.")
     val.add_argument("--no-export", action="store_true", help="Skip the export, the benchmark and the demo examples.")
+    thr = sub.add_parser("threshold", help="One checkpoint on validation: choose its melanoma threshold.")
+    thr.add_argument("--config", required=True, help="The model's training config.")
+    thr.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE", help="Its config overrides.")
+    thr.add_argument("--weights", required=True, help="The .weights.h5 checkpoint (e.g. the final seed-42 run).")
+    thr.add_argument("--name", default="final_s42", help="Evaluation name (default: final_s42).")
     test = sub.add_parser("test", help="The final model and the baselines on the test split, ONCE.")
     test.add_argument("--config", required=True, help="Training config of the final model.")
     test.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE", help="Its config overrides.")
@@ -434,6 +464,9 @@ def main(argv: Sequence[str] | None = None) -> None:
         sys.stdout.reconfigure(line_buffering=True)
     if args.split == "val":
         run_validation(train_missing=not args.no_train, export=not args.no_export)
+        return
+    if args.split == "threshold":
+        run_threshold(args.config, args.set, args.weights, args.name)
         return
     if args.rehearse:
         run_test(args.config, args.set, parse_seed_weights(args.weights), args.mel_threshold, rehearse=True)
