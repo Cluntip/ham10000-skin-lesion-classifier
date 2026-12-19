@@ -1,0 +1,10 @@
+extends: resnet50_frozen.yaml
+
+# Error-analysis fix test (Youssef): Model B's most common confusion is benign
+# moles (nv) predicted as melanoma. Does it come from the class weights?
+# Everything else is the same as resnet50_frozen.yaml.
+experiment:
+  name: resnet50_frozen_no_class_weights
+
+data:
+  class_weights: false
