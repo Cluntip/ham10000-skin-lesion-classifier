@@ -71,3 +71,43 @@ def test_test_split_needs_confirmation(commands):
     with pytest.raises(SystemExit):
         re_.main(["test", "--config", "configs/base.yaml", "--weights", "42=a.weights.h5"])
     assert commands == []
+
+
+def test_rehearsal_needs_no_confirmation_and_never_uses_test(monkeypatch, commands):
+    seen = {}
+    monkeypatch.setattr(re_, "run_test", lambda cfg, extra, weights, thr, rehearse=False: seen.update(
+        rehearse=rehearse, weights=weights))
+    re_.main(["test", "--config", "configs/base.yaml", "--weights", "42=a.weights.h5", "7=b.weights.h5",
+              "--rehearse"])
+    assert seen == {"rehearse": True, "weights": {42: "a.weights.h5", 7: "b.weights.h5"}}
+    assert commands == []
+
+
+def test_rehearsal_evaluates_on_validation_only(tmp_path, monkeypatch, commands):
+    import src.config
+    import src.evaluate
+
+    make_repo(tmp_path, monkeypatch, ["a.weights.h5", "experiments/eval/comparison_val/summary.csv"])
+    comp = tmp_path / "experiments/eval/comparison_val"
+    monkeypatch.setattr(src.evaluate, "summarize_seeds", lambda *a, **k: pd.DataFrame({"m": [1]}))
+    monkeypatch.setattr(src.evaluate, "compare_models", lambda root, split, names: (
+        comp.mkdir(exist_ok=True), (comp / "summary.csv").write_text("rehearsal"), comp)[-1])
+    monkeypatch.setattr(src.evaluate, "load_evaluation", lambda d: ({}, [0], pd.DataFrame([[1.0]]).values))
+    monkeypatch.setattr(src.evaluate, "evaluation_splits", lambda c: {"val": pd.DataFrame({"image_path": ["x"]})})
+    monkeypatch.setattr(src.evaluate, "error_rate_by", lambda *a: pd.DataFrame({"e": [0]}))
+    monkeypatch.setattr(src.config, "load_config", lambda *a: {})
+    monkeypatch.setattr(re_, "evaluate_all", lambda avail, split: (seen.append(split), ["majority_baseline"])[-1])
+    exports = []
+    monkeypatch.setattr(re_, "export_and_benchmark", lambda w, c, e, model_dir, img: exports.append(model_dir))
+    monkeypatch.setattr(pd, "read_csv", lambda *a, **k: pd.DataFrame({"m": [1]}))
+    seen = []
+    for d in ("final_s42_val",):
+        (tmp_path / "experiments/eval" / d).mkdir(parents=True)
+
+    out = re_.run_test("configs/base.yaml", [], {42: "a.weights.h5"}, 0.2, rehearse=True)
+
+    assert seen == ["val"]
+    assert all(cmd[cmd.index("--split") + 1] == "val" for cmd in commands if "--split" in cmd)
+    assert exports == ["experiments/rehearsal_model"]
+    assert out.name == "comparison_rehearsal_val"
+    assert (comp / "summary.csv").read_text() == "x"  # the real validation comparison is back

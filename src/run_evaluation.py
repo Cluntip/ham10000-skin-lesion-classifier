@@ -11,6 +11,7 @@ in a Colab cell (``!python -m src.run_evaluation val``), a terminal or a server:
                   7=experiments/checkpoints/final_seed7.weights.h5 \\
                   123=experiments/checkpoints/final_seed123.weights.h5 \\
         --confirm-final
+    python -m src.run_evaluation test ... --rehearse  # same steps on validation, before the real run
 
 ``val`` (Milestone 3-4, used for every decision):
 
@@ -29,7 +30,9 @@ test split, writes mean ± std over the seeds and the error-rate tables, then
 exports the final model to ``models/`` and times it. The seed-42 run (or the
 first seed given) is the one used for the comparison, the error analysis and
 the deployed model. ``--mel-threshold`` must come from ``val`` run on the
-final model; leave it out for the plain argmax rule.
+final model; leave it out for the plain argmax rule. ``--rehearse`` runs the
+same steps on the validation split (export to ``experiments/rehearsal_model``),
+so the one real run cannot fail halfway.
 
 Each step calls the existing command-line scripts (``src.train``,
 ``src.evaluate``, ``src.predict``, ``src.baselines``) in a fresh process, so
@@ -325,7 +328,8 @@ def parse_seed_weights(items: Sequence[str]) -> dict[int, str]:
     return seeds
 
 
-def run_test(cfg: str, extra: Sequence[str], seed_weights: dict[int, str], mel_threshold: float | None) -> Path:
+def run_test(cfg: str, extra: Sequence[str], seed_weights: dict[int, str], mel_threshold: float | None,
+             rehearse: bool = False) -> Path:
     """The one-time test evaluation of the final model and the baselines.
 
     Args:
@@ -333,9 +337,14 @@ def run_test(cfg: str, extra: Sequence[str], seed_weights: dict[int, str], mel_t
         extra: Its ``--set`` overrides.
         seed_weights: One checkpoint per seed (the spec asks for at least 3).
         mel_threshold: Melanoma threshold chosen on validation, or ``None``.
+        rehearse: Run every step on the validation split instead, export to
+            ``experiments/rehearsal_model`` and keep ``comparison_val``
+            untouched. This checks the whole command before the real,
+            one-time run, without looking at the test split.
 
     Returns:
-        The comparison folder, ``experiments/eval/comparison_test``.
+        The comparison folder: ``comparison_test``, or ``comparison_rehearsal_val``
+        when rehearsing.
     """
     from src.config import load_config
     from src.evaluate import compare_models, error_rate_by, evaluation_splits, load_evaluation, summarize_seeds
@@ -343,45 +352,58 @@ def run_test(cfg: str, extra: Sequence[str], seed_weights: dict[int, str], mel_t
     missing = [w for w in seed_weights.values() if not (ROOT / w).exists()]
     if missing:
         raise FileNotFoundError(f"Missing checkpoints: {missing}")
+    split = "val" if rehearse else "test"
     eval_root = ROOT / EVAL
+    # A rehearsal writes its own comparison; keep the real validation one aside meanwhile.
+    real_comp, kept = eval_root / "comparison_val", eval_root / "comparison_val_kept"
+    if rehearse and real_comp.exists():
+        shutil.rmtree(kept, ignore_errors=True)
+        real_comp.rename(kept)
     # The seed-42 run is the one shown in the comparison, the error analysis and the demo.
     primary = 42 if 42 in seed_weights else next(iter(seed_weights))
     names = []
     for seed, weights in seed_weights.items():
         names.append(f"final_s{seed}")
         run(["-m", "src.evaluate", "--config", cfg, *overrides(extra), "--weights", weights,
-             "--name", names[-1], "--split", "test"])
+             "--name", names[-1], "--split", split])
         if mel_threshold is not None:
             run(["-m", "src.evaluate", "--config", cfg, *overrides(extra), "--weights", weights,
-                 "--name", f"final_s{seed}_mel", "--split", "test", "--mel-threshold", str(mel_threshold)])
+                 "--name", f"final_s{seed}_mel", "--split", split, "--mel-threshold", str(mel_threshold)])
     for b in BASELINES:
-        if not (ROOT / f"experiments/{b}_baseline_test.npy").exists():
-            run(["-m", "src.baselines", "--config", BASE_CONFIG, "--model", b, "--split", "test"])
-    baselines = evaluate_all({}, "test")
+        if not (ROOT / f"experiments/{b}_baseline_{split}.npy").exists():
+            run(["-m", "src.baselines", "--config", BASE_CONFIG, "--model", b, "--split", split])
+    baselines = evaluate_all({}, split)
 
-    seeds = summarize_seeds(eval_root, names, "test")
-    seeds.to_csv(eval_root / "final_test_seeds.csv", index=False)
-    print("Final model, test split, mean ± std over seeds:")
+    seeds = summarize_seeds(eval_root, names, split)
+    seeds.to_csv(eval_root / f"final_{split}_seeds.csv", index=False)
+    print(f"Final model, {split} split, mean ± std over seeds:")
     print(seeds.to_string(index=False))
     if mel_threshold is not None:
-        seeds_mel = summarize_seeds(eval_root, [f"{n}_mel" for n in names], "test")
-        seeds_mel.to_csv(eval_root / "final_test_seeds_mel.csv", index=False)
+        seeds_mel = summarize_seeds(eval_root, [f"{n}_mel" for n in names], split)
+        seeds_mel.to_csv(eval_root / f"final_{split}_seeds_mel.csv", index=False)
         print("\nWith the melanoma threshold chosen on validation:")
         print(seeds_mel.to_string(index=False))
     main_name = f"final_s{primary}"
-    comp = compare_models(eval_root, "test", names=[*baselines, main_name])
+    comp = compare_models(eval_root, split, names=[*baselines, main_name])
     print(pd.read_csv(comp / "summary.csv").to_string(index=False, float_format=lambda v: f"{v:.3f}"))
+    if rehearse:
+        rehearsal = eval_root / "comparison_rehearsal_val"
+        shutil.rmtree(rehearsal, ignore_errors=True)
+        comp = comp.rename(rehearsal)
+        if kept.exists():
+            kept.rename(real_comp)
 
     # Error rate by diagnosis method and body site, for the error analysis.
-    _, y, p = load_evaluation(eval_root / f"{main_name}_test")
-    test = evaluation_splits(load_config(str(ROOT / cfg), list(extra)))["test"]
+    _, y, p = load_evaluation(eval_root / f"{main_name}_{split}")
+    df = evaluation_splits(load_config(str(ROOT / cfg), list(extra)))[split]
     for col in ("dx_type", "localization"):
-        table = error_rate_by(test, y, p.argmax(1), col)
-        table.to_csv(eval_root / f"{main_name}_test" / f"error_rate_by_{col}.csv", index=False)
+        table = error_rate_by(df, y, p.argmax(1), col)
+        table.to_csv(eval_root / f"{main_name}_{split}" / f"error_rate_by_{col}.csv", index=False)
         print(table.to_string(index=False))
 
     # Deploy the final model (the primary seed) to models/ and time it.
-    export_and_benchmark(seed_weights[primary], cfg, extra, "models", str(test["image_path"].iloc[0]))
+    model_dir = "experiments/rehearsal_model" if rehearse else "models"
+    export_and_benchmark(seed_weights[primary], cfg, extra, model_dir, str(df["image_path"].iloc[0]))
     return comp
 
 
@@ -399,6 +421,8 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     test.add_argument("--mel-threshold", type=float, default=None, help="Chosen on validation (optional).")
     test.add_argument("--confirm-final", action="store_true",
                       help="Required: confirms the final model and threshold were frozen on validation.")
+    test.add_argument("--rehearse", action="store_true",
+                      help="Run every step on the validation split instead (no test data, no confirmation needed).")
     return parser.parse_args(argv)
 
 
@@ -410,6 +434,9 @@ def main(argv: Sequence[str] | None = None) -> None:
         sys.stdout.reconfigure(line_buffering=True)
     if args.split == "val":
         run_validation(train_missing=not args.no_train, export=not args.no_export)
+        return
+    if args.rehearse:
+        run_test(args.config, args.set, parse_seed_weights(args.weights), args.mel_threshold, rehearse=True)
         return
     if not args.confirm_final:
         sys.exit("The test split is used once, for the frozen final model. Add --confirm-final to run it.")
