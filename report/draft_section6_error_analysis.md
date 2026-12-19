@@ -68,7 +68,7 @@ Figures (in `report/figures/`):
 - **Transfer learning is the main jump.**
   - Model B doubles Model A's macro-F1 (0.564 vs 0.262) and is better on every class except `mel` recall (0.69 vs 0.82, which Model A only gets by over-predicting `mel`).
   - The gain is not only in `nv`. `bcc` recall goes from 0.08 to 0.62, `bkl` from 0.02 to 0.61, `df` from 0.53 to 0.88 and `vasc` from 0.57 to 0.90.
-  - Re-training Model B with Marwan's config gives exactly his reported 0.564, so the result is reproducible.
+  - Re-training Model B with Marwan's config on 17 Dec (Colab T4, that day's code) gave exactly his reported 0.564. On 19 Dec, re-training it on the laptop with the newer code (after PR #9) gave 0.555 (§6.5). Code and GPU changed together, so the cause was not isolated; a single-seed run can move by about 0.01, which is why the final model is reported as mean ± std over 3 seeds.
 - **Weak spots of Model B.**
   - `akiec` is the hardest class (recall 0.31). It is mostly confused with `bcc`, `df` and `bkl`, the other lesions of sun-damaged skin.
   - `mel` has the lowest one-vs-rest AUC of Model B (0.853 against 0.905–0.998 for the other classes): melanoma is the hardest class to *rank*, not only to classify.
@@ -152,7 +152,7 @@ Model C's 20 most confident validation mistakes (confidence 0.92–0.99) shift t
   - **The cause is confirmed:** without class weights the most common confusion almost disappears (172 → 20).
   - **But the fix is worse overall.** The model now leans towards `nv` instead: 78 melanomas are called moles, melanoma recall halves, the rare `df` class is never found, and macro-F1 drops by 0.038. Only accuracy rises, because `nv` is 67 % of the data (the same trap as the MLP baseline).
   - **Decision: keep the class weights.** The false alarms on moles are the price of finding melanomas, and the melanoma threshold below is the controlled way to move along that trade-off. A middle ground (for example the square root of the balanced weights) was not tested.
-  - The two runs are single-seed. The run with weights scores 0.555 here, against 0.564 for the 11 Dec Model B checkpoint: the data pipeline changed since (PR #9) and GPU training is not bit-exact, which is why both arms were re-run with the same code instead of comparing with the old checkpoint. Without weights, early stopping restored epoch 4 of 9.
+  - The two runs are single-seed. The run with weights scores 0.555 here, against 0.564 for the earlier Model B runs. The code (PR #9 changed the input pipeline) and the GPU both changed, so the cause was not isolated; that is why both arms were re-run with the same code and GPU instead of comparing with the old checkpoint. Without weights, early stopping restored epoch 4 of 9.
 
 *Figure 6.8: confusion matrices of Model B with and without class weights, validation (`report/figures/val_class_weights_on_confusion_matrix.png`, `val_class_weights_off_confusion_matrix.png`).*
 

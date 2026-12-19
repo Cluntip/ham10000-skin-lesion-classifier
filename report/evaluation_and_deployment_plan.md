@@ -139,7 +139,7 @@ After each run, `compare_models` refreshes `experiments/eval/comparison_val/` fr
 - **Early stopping:** C's val loss was lowest at epoch 1, so epoch 1 was restored (macro-F1 0.574), though epoch 6 reached 0.605. This is the same pattern as Model A, and more evidence for early stopping on macro-F1.
 - **Hardware check:** the same Model B checkpoint gives 0.565 on the laptop GPU instead of 0.564 (2 of 1,502 predictions differ); Model A is identical.
 
-- **Reproducibility.** Both re-trained models (A and B) reproduce their owners' numbers exactly. The baselines are scored from Ammar's saved validation probabilities.
+- **Reproducibility.** On 17 Dec (Colab T4), both re-trained models (A and B) reproduced their owners' numbers exactly. On 19 Dec, Model B re-trained on the laptop with the newer code gave 0.555 instead of 0.564 (cause not isolated: code and GPU both changed), so single-seed differences of about 0.01 are noise. The baselines are scored from Ammar's saved validation probabilities.
 - **Export check.** Model B exported to `.keras` gives the same macro-F1 (0.5640) as its weights.
 - **Speed.** It takes 18.3 ± 1.7 ms per image on a T4 GPU and 141.5 ± 9.6 ms on CPU. The file is 96.1 MB.
 - **Most common confusion:** `nv` → `mel` (180 moles called melanoma).
