@@ -100,7 +100,7 @@ The example images include a correctly classified melanoma and a **known failure
 - The probabilities are not calibrated, so "70 %" is a score, not a clinical probability.
 - The 0.30 referral threshold is a design choice for the demo. It was not validated clinically.
 
-## 7.x A smaller model (measured on validation)
+## 7.6 A smaller model (measured on validation)
 
 `python -m src.compress` converts the exported model to TensorFlow Lite, scores each version on the validation split with the same preprocessing as training (`src.data.load_image`) and times it on the CPU (laptop Ryzen 7 4800H, 50 runs, image reading included). Model C, 19 Dec, `report/results/compression_m3c.json`:
 
