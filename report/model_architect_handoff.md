@@ -8,7 +8,7 @@ Model B adapts a frozen ImageNet ResNet-50 with a new seven-class classifier.
 Model C starts from B's complete checkpoint and fine-tunes the final residual
 block. In the seed-42 sweep, Batch 16 reached 0.6170 validation macro-F1 and
 77.10% accuracy. Batch 64 reached 0.6137 macro-F1 and detected 108 of 167
-melanomas, six more than Batch 16. The three-seed Colab comparison ranked Batch 64 first at 0.6096 mean macro-F1. The seed-44 result is visible in the saved notebook output. Its checkpoint bundle was unavailable when this handoff was updated.
+melanomas, six more than Batch 16. The original seed-44 ZIP was recovered and verified. Batch 64 ranked first on three seeds with 0.6096 mean validation macro-F1 and has all three checkpoints ready for the evaluation handoff.
 
 ## Architecture and tensor shapes
 
@@ -98,12 +98,11 @@ metrics are included in the shared experiment records.
 
 ![Validation macro-F1 across fine-tuning seeds](figures/model_architect/finalist-seeds.png)
 
-The table uses sample standard deviation. Batch 64 gained approximately
-0.0035 mean macro-F1 on the same three seeds. The batch-64 seed-44 row
-comes from the original Colab output. The checkpoint and full run JSON
-for that seed remain required for a complete artifact handoff. See the
-[validation evidence record](../experiments/model_c/finalist_comparison.json).
-Set any melanoma threshold from the selected model's validation predictions.
+The table uses sample standard deviation. Batch 64 gained 0.0035 mean
+macro-F1 over Batch 16 on the same three seeds and averaged 61.68% melanoma
+recall. The [selection record](../experiments/model_c/finalist_comparison.json)
+lists the three run IDs and checkpoint SHA-256 values. The seed-44 ZIP
+was recovered from the original run. No retraining was needed.
 
 ## Issues resolved and lessons
 
