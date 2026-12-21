@@ -78,6 +78,7 @@ ham10000-skin-lesion-classifier/
 │   ├── models.py        baselines and neural architectures
 │   ├── train.py         training entry point, callbacks, logging
 │   ├── evaluate.py      metrics, confusion matrix, ROC, error analysis
+│   ├── run_evaluation.py  the whole evaluation in one command (val, or the one test run)
 │   └── predict.py       inference on a raw image
 ├── experiments/         experiment log (CSV) and saved curves
 ├── models/              final saved model and preprocessing objects
@@ -116,12 +117,24 @@ python -m src.evaluate --config configs/base.yaml --probs logreg_val.npy        
 python -m src.evaluate --config configs/base.yaml --model path/to/model.keras   # validation-set evaluation of any model
 python -m src.evaluate --config configs/resnet50_frozen.yaml --weights experiments/checkpoints/resnet50_frozen_seed42.weights.h5  # a checkpoint from src.train
 python -m src.evaluate --config configs/base.yaml --summary                     # side-by-side comparison of all evaluated models
+python -m src.run_evaluation val                          # whole validation evaluation in one command (all models, comparison, threshold, export)
 python -m src.predict --export-weights <w>.weights.h5 --config <cfg>.yaml        # final checkpoint -> models/final_model.keras
-python -m src.evaluate --config configs/final.yaml --split test                # test-set evaluation of the final model (once)
+python -m src.run_evaluation threshold --config <cfg>.yaml --weights <w42>  # final model's melanoma threshold, on validation
+python -m src.run_evaluation test --config <cfg>.yaml --weights 42=<w42> 7=<w7> 123=<w123> --rehearse  # same steps on validation: check the command first
+python -m src.run_evaluation test --config <cfg>.yaml --weights 42=<w42> 7=<w7> 123=<w123> --confirm-final  # final model + baselines on the test split (once)
 python -m src.predict path/to/image.jpg                    # single-image prediction
 python -m src.predict path/to/image.jpg --benchmark 50     # inference time per image and model size
 pip install -r app/requirements.txt && python app/app.py   # live demo (--model-dir for another model folder)
 pytest                                                     # unit tests
+```
+
+**On Colab** (free T4 GPU), the code is not kept in notebooks: a scratch cell clones the repository and runs the same scripts, for example:
+
+```python
+!git clone https://github.com/Cluntip/ham10000-skin-lesion-classifier.git
+%cd ham10000-skin-lesion-classifier
+!pip install -q -r app/requirements.txt && python data/download.py
+!python -m src.run_evaluation val      # then, for the demo: !python app/app.py --model-dir models/candidate --share
 ```
 
 ## 7. Results *(filled in Week 13; test-set numbers for the final model and the baselines)*

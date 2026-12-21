@@ -1,0 +1,202 @@
+{
+  "run_id": "20261219-104735_resnet50_frozen_no_class_weights_s42",
+  "date": "2026-12-19T10:47:35",
+  "author": "Youssef",
+  "study": "",
+  "studies": [],
+  "factor": "data.class_weights",
+  "factor_value": false,
+  "model": "resnet50_frozen",
+  "seed": 42,
+  "config_file": "configs/resnet50_frozen_no_class_weights.yaml",
+  "setup_hash": "dd349eef2e",
+  "git_commit": "6224512+dirty",
+  "environment": {
+    "python": "3.12.3",
+    "tensorflow": "2.21.0",
+    "keras": "3.12.0",
+    "numpy": "2.1.3",
+    "pandas": "2.2.3",
+    "scikit-learn": "1.6.1",
+    "gpu": "NVIDIA GeForce RTX 3050 Ti Laptop GPU"
+  },
+  "train_time_s": 377.7,
+  "params": {
+    "total": 23850887,
+    "trainable": 263175,
+    "non_trainable": 23587712
+  },
+  "summary": {
+    "epochs_trained": 9,
+    "best_epoch": 4,
+    "train_accuracy": 0.7786335945129395,
+    "train_loss": 0.5999670028686523,
+    "train_macro_f1": 0.5152580142021179,
+    "val_accuracy": 0.7769640684127808,
+    "val_loss": 0.60269695520401,
+    "val_macro_f1": 0.5170961618423462,
+    "train_epoch_seconds": 39.01553365200016,
+    "generalization_gap": 0.002729952335357666,
+    "val_precision_akiec": 0.48,
+    "val_precision_bcc": 0.6031746031746031,
+    "val_precision_bkl": 0.5414012738853503,
+    "val_precision_df": 0.0,
+    "val_precision_mel": 0.5742574257425742,
+    "val_precision_nv": 0.8509874326750448,
+    "val_precision_vasc": 0.8235294117647058,
+    "val_recall_akiec": 0.4897959183673469,
+    "val_recall_bcc": 0.4935064935064935,
+    "val_recall_bkl": 0.5151515151515151,
+    "val_recall_df": 0.0,
+    "val_recall_mel": 0.3473053892215569,
+    "val_recall_nv": 0.9423459244532804,
+    "val_recall_vasc": 0.6666666666666666,
+    "val_f1_akiec": 0.48484848484848486,
+    "val_f1_bcc": 0.5428571428571428,
+    "val_f1_bkl": 0.5279503105590062,
+    "val_f1_df": 0.0,
+    "val_f1_mel": 0.43283582089552236,
+    "val_f1_nv": 0.8943396226415095,
+    "val_f1_vasc": 0.7368421052631579,
+    "val_support_akiec": 49.0,
+    "val_support_bcc": 77.0,
+    "val_support_bkl": 165.0,
+    "val_support_df": 17.0,
+    "val_support_mel": 167.0,
+    "val_support_nv": 1006.0,
+    "val_support_vasc": 21.0
+  },
+  "fit_diagnosis": "underfitting / not converged",
+  "notes": "Error-analysis fix test: are the nv->mel errors caused by the class weights? Laptop RTX 3050 Ti, WSL2.",
+  "history": {
+    "accuracy": [
+      0.6903437376022339,
+      0.7419769167900085,
+      0.767936110496521,
+      0.7786335945129395,
+      0.7883326411247253,
+      0.8018827438354492,
+      0.8085864782333374,
+      0.8138639330863953,
+      0.8222792744636536
+    ],
+    "loss": [
+      0.8892232775688171,
+      0.7017372250556946,
+      0.6409430503845215,
+      0.5999670028686523,
+      0.5763629674911499,
+      0.5384224057197571,
+      0.5212031602859497,
+      0.5004138946533203,
+      0.47362396121025085
+    ],
+    "macro_f1": [
+      0.2740109860897064,
+      0.3949955999851227,
+      0.48383596539497375,
+      0.5152580142021179,
+      0.5569032430648804,
+      0.5857184529304504,
+      0.5920714139938354,
+      0.6243465542793274,
+      0.6485018730163574
+    ],
+    "val_accuracy": [
+      0.7383488416671753,
+      0.7549933195114136,
+      0.7596538066864014,
+      0.7769640684127808,
+      0.7569906711578369,
+      0.7549933195114136,
+      0.7663115859031677,
+      0.7583222389221191,
+      0.7776298522949219
+    ],
+    "val_loss": [
+      0.6930705904960632,
+      0.673358678817749,
+      0.6378753185272217,
+      0.60269695520401,
+      0.6748490333557129,
+      0.6392446160316467,
+      0.610515296459198,
+      0.6487411260604858,
+      0.6556175351142883
+    ],
+    "val_macro_f1": [
+      0.3557165563106537,
+      0.3997991979122162,
+      0.4624137282371521,
+      0.5170961618423462,
+      0.4328908324241638,
+      0.5341905355453491,
+      0.5369757413864136,
+      0.5209335088729858,
+      0.5527389049530029
+    ],
+    "epoch_seconds": [
+      62.57085293499995,
+      38.41895707599997,
+      38.81677623399992,
+      39.01553365200016,
+      38.20692824800017,
+      38.28149461799967,
+      37.94622328500009,
+      37.94797598700006,
+      38.07846027699998
+    ]
+  },
+  "config": {
+    "experiment": {
+      "name": "resnet50_frozen_no_class_weights",
+      "seed": 42
+    },
+    "data": {
+      "raw_dir": "data/raw",
+      "processed_dir": "data/processed",
+      "metadata_file": "HAM10000_metadata.csv",
+      "image_size": [
+        224,
+        224
+      ],
+      "classes": [
+        "akiec",
+        "bcc",
+        "bkl",
+        "df",
+        "mel",
+        "nv",
+        "vasc"
+      ],
+      "split": {
+        "seed": 42,
+        "train": 0.7,
+        "val": 0.15,
+        "test": 0.15,
+        "group_by": "lesion_id",
+        "stratify_by": "dx"
+      },
+      "class_weights": false,
+      "augmentation": true,
+      "input_pipeline": "cached"
+    },
+    "model": {
+      "name": "resnet50_frozen",
+      "dropout": 0.3,
+      "head_units": 128
+    },
+    "train": {
+      "optimizer": "adam",
+      "learning_rate": 0.001,
+      "momentum": 0.9,
+      "batch_size": 32,
+      "epochs": 30,
+      "early_stopping_patience": 5
+    },
+    "paths": {
+      "experiments_dir": "experiments",
+      "models_dir": "models"
+    }
+  }
+}
