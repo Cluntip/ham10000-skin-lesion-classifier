@@ -159,4 +159,4 @@ Each step needs the one before it. Steps 1 and 2 belong to other roles; the rest
 5. **The one test run:** the same command with `--confirm-final` and `--mel-threshold <t from step 3>`. Nothing is changed after this point.
 6. **Error analysis:** fill `failure_category` in `experiments/eval/final_s42_test/worst_errors.csv` for the 20 most confident errors, with the categories of section 4; count them with `failure_category_counts`; write section 6 of the report with the test numbers (mean ± std over the seeds) next to the baselines.
 7. **Deployment:** `models/final_model.keras` is written by step 5. Take new demo screenshots, including one failure case, and fill the final numbers in section 7. Optionally `python -m src.compress --model-dir models` for the smaller versions.
-8. **Release:** the Tech Lead tags `v1.0` with the report PDF and slides in `report/`.
+8. **Release:** the Tech Lead tags `v1.0` with the report PDF and slides in `report/` (their HTML sources are in `docs/`).

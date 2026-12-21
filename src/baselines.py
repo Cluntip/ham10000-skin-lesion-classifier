@@ -19,6 +19,10 @@ Two baselines per spec section 3.3:
 The evaluated split defaults to ``val``. Pass ``--split test`` only once, at
 the end, for the final comparison (test-set discipline).
 
+Every validation run is also recorded in the experiment table
+(``experiments/runs/`` and ``experiments/experiment_log.csv``) through
+``src.tracking``, like the neural runs. Test runs are never logged there.
+
 Row order matches ``src.data._prepared_splits`` (and therefore
 ``src/evaluate.py:evaluation_splits`` and ``src/data.py:make_datasets`` for
 the unshuffled val/test splits), so saved ``.npy`` files line up with labels.
@@ -29,6 +33,7 @@ Owner: Baseline & Analysis Engineer (Ammar).
 from __future__ import annotations
 
 import argparse
+import copy
 from pathlib import Path
 from typing import Sequence
 
@@ -36,9 +41,10 @@ import numpy as np
 import pandas as pd
 from PIL import Image
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import accuracy_score, f1_score
+from sklearn.metrics import accuracy_score, f1_score, precision_recall_fscore_support
 from sklearn.neural_network import MLPClassifier
 from sklearn.preprocessing import StandardScaler
+from threadpoolctl import threadpool_limits
 
 from src.config import load_config, resolve_path
 
@@ -48,6 +54,20 @@ from src.config import load_config, resolve_path
 BASELINE_IMAGE_SIZE: tuple[int, int] = (64, 64)
 
 BASELINE_MODELS: tuple[str, ...] = ("majority", "logreg", "mlp")
+
+#: Number of BLAS threads for the sklearn baselines. The results depend on it
+#: (floating-point sums are split differently), so it is fixed: 2 matches the
+#: free Colab CPU of the reported run, and gives the same numbers on any machine.
+BASELINE_BLAS_THREADS = 2
+
+#: Training settings of each baseline, as recorded in the experiment table
+#: (they mirror :func:`train_sklearn_baseline` and sklearn's defaults).
+BASELINE_SETTINGS: dict[str, dict] = {
+    "majority": {"optimizer": "", "learning_rate": "", "batch_size": ""},
+    "logreg": {"optimizer": "lbfgs", "learning_rate": "", "batch_size": "full", "max_iter": 1000, "l2_C": 1.0},
+    "mlp": {"optimizer": "adam", "learning_rate": 0.001, "batch_size": 200, "max_iter": 300,
+            "early_stopping": True, "n_iter_no_change": 10, "hidden_units": 128},
+}
 
 
 def majority_baseline_probs(
@@ -201,11 +221,14 @@ def run_baseline(
 
     if model == "majority":
         y_prob = majority_baseline_probs(y_train_ids, len(target), len(classes))
+        n_params = 0
     else:
         X_train, y_train = load_feature_matrix(splits["train"], class_ids, image_size)
         X_eval, _ = load_feature_matrix(target, class_ids, image_size)
-        scaler, clf = train_sklearn_baseline(X_train, y_train, model, seed)
-        y_prob = predict_probs(scaler, clf, X_eval, len(classes))
+        with threadpool_limits(limits=BASELINE_BLAS_THREADS):  # same numbers on every machine
+            scaler, clf = train_sklearn_baseline(X_train, y_train, model, seed)
+            y_prob = predict_probs(scaler, clf, X_eval, len(classes))
+        n_params = count_sklearn_params(clf)
 
     y_pred = y_prob.argmax(axis=1)
     summary = {
@@ -218,8 +241,83 @@ def run_baseline(
         "majority_share_train": float((y_train_ids == y_train_ids.max()).mean())
         if len(y_train_ids)
         else 0.0,
+        "params": int(n_params),
+        "image_size": list(image_size),
     }
     return y_true, y_prob, summary
+
+
+def count_sklearn_params(clf) -> int:
+    """Number of learned weights and biases of a fitted sklearn classifier.
+
+    Logistic regression: ``(features + 1) x classes``. MLP: the same formula
+    per layer, as for a Keras ``Dense`` layer.
+
+    Args:
+        clf: A fitted ``LogisticRegression`` or ``MLPClassifier``.
+
+    Returns:
+        The parameter count.
+    """
+    if hasattr(clf, "coefs_"):
+        return int(sum(w.size for w in clf.coefs_) + sum(b.size for b in clf.intercepts_))
+    return int(clf.coef_.size + clf.intercept_.size)
+
+
+def log_baseline_run(
+    config: dict,
+    model: str,
+    y_true: np.ndarray,
+    y_prob: np.ndarray,
+    summary: dict,
+    train_time_s: float,
+    config_file: str | None = None,
+) -> dict:
+    """Record one validation baseline run in the experiment table.
+
+    The run config describes the baseline itself (sklearn settings, 64x64
+    inputs, no class weights or augmentation), so the table does not show the
+    CNN's optimizer or batch size for it.
+
+    Args:
+        config: Project configuration the baseline was run with.
+        model: ``"majority"``, ``"logreg"`` or ``"mlp"``.
+        y_true: Validation labels.
+        y_prob: Validation probabilities from :func:`run_baseline`.
+        summary: The summary from :func:`run_baseline`.
+        train_time_s: Wall-clock time of training and prediction.
+        config_file: The config file the run was started from.
+
+    Returns:
+        The run record written by :func:`src.tracking.log_run`.
+    """
+    from src import tracking
+
+    classes = list(config["data"]["classes"])
+    precision, recall, f1, _ = precision_recall_fscore_support(
+        y_true, y_prob.argmax(axis=1), labels=list(range(len(classes))), zero_division=0
+    )
+    metrics = {"val_accuracy": summary["accuracy"], "val_macro_f1": summary["macro_f1"]}
+    for i, name in enumerate(classes):
+        metrics[f"val_precision_{name}"] = float(precision[i])
+        metrics[f"val_recall_{name}"] = float(recall[i])
+        metrics[f"val_f1_{name}"] = float(f1[i])
+
+    run_config = copy.deepcopy(config)
+    run_config["experiment"]["name"] = summary["model"]
+    run_config["model"] = {"name": summary["model"]}
+    run_config["train"] = dict(BASELINE_SETTINGS[model])
+    run_config["data"].update(image_size=summary["image_size"], class_weights=False, augmentation=False)
+    n = summary["params"]
+    return tracking.log_run(
+        run_config,
+        metrics=metrics,
+        params={"total": n, "trainable": n, "non_trainable": 0},
+        train_time_s=train_time_s,
+        study="baselines",
+        config_file=config_file,
+        notes=f"sklearn baseline on {summary['image_size'][0]}x{summary['image_size'][1]} RGB pixels (src/baselines.py)",
+    )
 
 
 def default_out_path(config: dict, model: str, split: str) -> Path:
@@ -238,14 +336,21 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--out", default=None, help="Output .npy path (default: experiments/<model>_baseline_<split>.npy).")
     parser.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE", help="Config overrides.")
+    parser.add_argument("--no-log", action="store_true", help="Do not record the run in the experiment table.")
     return parser.parse_args(argv)
 
 
 def main(argv: Sequence[str] | None = None) -> None:
-    """Command-line entry point: train baseline, save ``.npy``, print metrics."""
+    """Command-line entry point: train baseline, save ``.npy``, print metrics, log the run."""
+    from src import tracking
+
     args = parse_args(argv)
     config = load_config(args.config, args.set)
-    _, y_prob, summary = run_baseline(config, model=args.model, split=args.split)
+    with tracking.Timer() as timer:
+        y_true, y_prob, summary = run_baseline(config, model=args.model, split=args.split)
+    if args.split == "val" and not args.no_log:  # test numbers are reported once at the end, never logged as runs
+        record = log_baseline_run(config, args.model, y_true, y_prob, summary, timer.seconds, config_file=args.config)
+        print(f"Logged run {record['run_id']} in experiments/experiment_log.csv")
     out_path = resolve_path(args.out) if args.out else default_out_path(config, args.model, args.split)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     np.save(out_path, y_prob)

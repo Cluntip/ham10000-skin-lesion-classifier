@@ -39,13 +39,23 @@ def config_file(tmp_path):
     return path
 
 
+#: The reference run of each study: Model A's base.yaml for the training
+#: factors, Model B's config for the architecture factor (head width).
+STUDY_REFERENCES = {
+    "learning_rate": "base.yaml",
+    "batch_size": "base.yaml",
+    "optimizer": "base.yaml",
+    "head_units": "resnet50_frozen.yaml",
+}
+
+
 def test_every_study_changes_exactly_one_factor():
     studies = load_studies()
-    assert {"learning_rate", "batch_size", "optimizer"} <= set(studies)
+    assert set(STUDY_REFERENCES) <= set(studies)
     for name, study in studies.items():
         check_one_factor(name, study)  # raises if a config changes anything else
         assert len(study["configs"]) >= 3
-        assert "base.yaml" in study["configs"]  # every study includes the reference
+        assert STUDY_REFERENCES.get(name, "base.yaml") in study["configs"]  # every study includes its reference
 
 
 def test_study_values():
@@ -57,6 +67,7 @@ def test_study_values():
     assert values["optimizer"] == ["adam", "sgd", "sgd_momentum"]
     assert values["learning_rate"] == ["0.0001", "0.001", "0.01"]
     assert values["batch_size"] == ["16", "32", "64"]
+    assert values["head_units"] == ["128", "256", "64"]  # sorted as text
 
 
 def test_check_one_factor_rejects_a_second_change(tmp_path):

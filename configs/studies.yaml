@@ -18,3 +18,9 @@ batch_size:
 optimizer:
   factor: train.optimizer
   configs: [opt_sgd.yaml, opt_sgd_momentum.yaml, base.yaml]
+
+# Architecture factor, run on Model B (frozen ResNet-50) instead of Model A:
+# these configs extend resnet50_frozen.yaml and change only the head width.
+head_units:
+  factor: model.head_units
+  configs: [resnet50_frozen_head_64.yaml, resnet50_frozen.yaml, resnet50_frozen_head_256.yaml]

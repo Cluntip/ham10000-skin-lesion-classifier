@@ -1,7 +1,7 @@
 {
   "run_id": "20261218-130453_resnet50_frozen_class_weights_off_s42",
   "date": "2026-12-18T13:04:53",
-  "author": "Marwan280",
+  "author": "Marwan",
   "study": "",
   "studies": [],
   "factor": "data.class_weights",

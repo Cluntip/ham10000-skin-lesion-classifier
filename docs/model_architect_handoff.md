@@ -1,6 +1,6 @@
 # Model Architect handoff
 
-**AIE231 ? HAM10000 ? Marwan ? Validation and reproducibility**
+**AIE231 · HAM10000 · Marwan · Validation and reproducibility**
 
 ## Summary
 
@@ -16,8 +16,8 @@ melanomas, six more than Batch 16. The original seed-44 ZIP was recovered and ve
 
 | Layer group | Output | Trainable in B | Trainable in C |
 | --- | --- | --- | --- |
-| ResNet preprocessing | 224 ? 224 ? 3 | 0 | 0 |
-| ResNet-50 trunk | 7 ? 7 ? 2,048 | 0 | 4,459,520 |
+| ResNet preprocessing | 224 × 224 × 3 | 0 | 0 |
+| ResNet-50 trunk | 7 × 7 × 2,048 | 0 | 4,459,520 |
 | Global average pooling | 2,048 | 0 | 0 |
 | Dense + ReLU | 128 | 262,272 | 262,272 |
 | Dropout | 128 | 0 | 0 |
@@ -25,7 +25,7 @@ melanomas, six more than Batch 16. The original seed-44 ZIP was recovered and ve
 | Total trainable | | 263,175 | 4,722,695 |
 
 Both models contain 23,850,887 parameters. The classifier counts are
-(2,048 + 1) ? 128 and (128 + 1) ? 7. The final three convolution counts and
+(2,048 + 1) × 128 and (128 + 1) × 7. The final three convolution counts and
 expanded backbone shapes are in the [B architecture](resnet50_architecture.md)
 and [C design](resnet50_fine_tuning.md). Global pooling limits head capacity.
 Softmax with categorical cross-entropy fits the one-label task. The earlier
@@ -35,7 +35,7 @@ blocks and all BatchNormalization layers stay frozen in C.
 
 The split is fixed by lesion ID and contains 7,011 training, 1,502 validation,
 and 1,502 held-out images. The archived manifests match SHA-256
-a746730b2daa9cb696e62e583f45736248283c5d4572bef3a526d91b612511d2. Training uses 224 ? 224 RGB images. The cached pipeline applies
+a746730b2daa9cb696e62e583f45736248283c5d4572bef3a526d91b612511d2. Training uses 224 × 224 RGB images. The cached pipeline applies
 augmentation on the training graph. Validation uses unaugmented images.
 Seed replicates change C's training seed while keeping the starting B
 checkpoint and the lesion split fixed.
@@ -44,7 +44,7 @@ checkpoint and the lesion split fixed.
 
 | Setting | Validation accuracy | Macro-F1 | Melanoma recall | Training |
 | --- | ---: | ---: | ---: | ---: |
-| Legacy reference | 68.71% | 0.5640 | ? | 40:48 |
+| Legacy reference | 68.71% | 0.5640 | — | 40:48 |
 | Cached reference, class weights on | 70.71% | 0.5844 | 67.66% | 13:05 |
 | Cached class weights off | 77.50% | 0.5268 | 38.32% | 6:31 |
 
@@ -91,10 +91,10 @@ This divergence is evidence of late-run overfitting. Early stopping
 preserved the earlier checkpoint. Per-run learning curves and class
 metrics are included in the shared experiment records.
 
-| Candidate | Verified seeds | Macro-F1 mean ? SD | Accuracy mean ? SD | Melanoma recall mean ? SD |
+| Candidate | Verified seeds | Macro-F1 mean ± SD | Accuracy mean ± SD | Melanoma recall mean ± SD |
 | --- | --- | ---: | ---: | ---: |
-| batch_16 | 42, 43, 44 | 0.6060 ? 0.0160 | 0.7632 ? 0.0140 | 0.5788 ? 0.0366 |
-| batch_64 | 42, 43, 44 | 0.6096 ? 0.0038 | 0.7652 ? 0.0049 | 0.6168 ? 0.0374 |
+| batch_16 | 42, 43, 44 | 0.6060 ± 0.0160 | 0.7632 ± 0.0140 | 0.5788 ± 0.0366 |
+| batch_64 | 42, 43, 44 | 0.6096 ± 0.0038 | 0.7652 ± 0.0049 | 0.6168 ± 0.0374 |
 
 ![Validation macro-F1 across fine-tuning seeds](figures/model_architect/finalist-seeds.png)
 

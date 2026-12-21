@@ -1,0 +1,110 @@
+{
+  "run_id": "20261222-001049_mlp_baseline_s42",
+  "date": "2026-12-22T00:10:49",
+  "author": "Amr",
+  "study": "baselines",
+  "studies": [
+    "baselines"
+  ],
+  "factor": "",
+  "factor_value": "",
+  "model": "mlp_baseline",
+  "seed": 42,
+  "config_file": "configs/base.yaml",
+  "setup_hash": "bd5f7d8894",
+  "git_commit": "158b476",
+  "environment": {
+    "python": "3.13.15",
+    "tensorflow": "2.21.0",
+    "keras": "3.12.0",
+    "numpy": "2.1.3",
+    "pandas": "2.2.3",
+    "scikit-learn": "1.6.1",
+    "gpu": "none"
+  },
+  "train_time_s": 53.9,
+  "params": {
+    "total": 1573895,
+    "trainable": 1573895,
+    "non_trainable": 0
+  },
+  "summary": {
+    "val_accuracy": 0.7057256990679095,
+    "val_macro_f1": 0.39128385662345316,
+    "val_precision_akiec": 0.3076923076923077,
+    "val_recall_akiec": 0.24489795918367346,
+    "val_f1_akiec": 0.2727272727272727,
+    "val_precision_bcc": 0.44,
+    "val_recall_bcc": 0.42857142857142855,
+    "val_f1_bcc": 0.4342105263157895,
+    "val_precision_bkl": 0.4369747899159664,
+    "val_recall_bkl": 0.3151515151515151,
+    "val_f1_bkl": 0.36619718309859156,
+    "val_precision_df": 0.18181818181818182,
+    "val_recall_df": 0.11764705882352941,
+    "val_f1_df": 0.14285714285714285,
+    "val_precision_mel": 0.4166666666666667,
+    "val_recall_mel": 0.17964071856287425,
+    "val_f1_mel": 0.2510460251046025,
+    "val_precision_nv": 0.787052810902896,
+    "val_recall_nv": 0.9184890656063618,
+    "val_f1_nv": 0.8477064220183487,
+    "val_precision_vasc": 0.5833333333333334,
+    "val_recall_vasc": 0.3333333333333333,
+    "val_f1_vasc": 0.42424242424242425
+  },
+  "fit_diagnosis": "n/a",
+  "notes": "sklearn baseline on 64x64 RGB pixels (src/baselines.py)",
+  "history": {},
+  "config": {
+    "experiment": {
+      "name": "mlp_baseline",
+      "seed": 42
+    },
+    "data": {
+      "raw_dir": "data/raw",
+      "processed_dir": "data/processed",
+      "metadata_file": "HAM10000_metadata.csv",
+      "image_size": [
+        64,
+        64
+      ],
+      "classes": [
+        "akiec",
+        "bcc",
+        "bkl",
+        "df",
+        "mel",
+        "nv",
+        "vasc"
+      ],
+      "split": {
+        "seed": 42,
+        "train": 0.7,
+        "val": 0.15,
+        "test": 0.15,
+        "group_by": "lesion_id",
+        "stratify_by": "dx"
+      },
+      "class_weights": false,
+      "augmentation": false,
+      "input_pipeline": "cached"
+    },
+    "model": {
+      "name": "mlp_baseline"
+    },
+    "train": {
+      "optimizer": "adam",
+      "learning_rate": 0.001,
+      "batch_size": 200,
+      "max_iter": 300,
+      "early_stopping": true,
+      "n_iter_no_change": 10,
+      "hidden_units": 128
+    },
+    "paths": {
+      "experiments_dir": "experiments",
+      "models_dir": "models"
+    }
+  }
+}

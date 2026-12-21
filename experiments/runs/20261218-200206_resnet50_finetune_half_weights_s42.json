@@ -1,7 +1,7 @@
 {
   "run_id": "20261218-200206_resnet50_finetune_half_weights_s42",
   "date": "2026-12-18T20:02:06",
-  "author": "Marwan280",
+  "author": "Marwan",
   "study": "",
   "studies": [],
   "factor": "data.class_weight_power",

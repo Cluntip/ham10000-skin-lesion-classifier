@@ -20,7 +20,16 @@ There are no separate scaler or encoder files: image preprocessing has no fitted
 
 ## Large files
 
-GitHub rejects files larger than 100 MB, and a ResNet-50 model is close to that. If the final model is too large, attach it to the `v1.0` GitHub release (or use Git LFS) and document the download command here.
+The final model (Model C, about 96 MB) is not committed; git ignores `*.keras` files here. Both files are attached to the `v1.0` GitHub release. Download them into this folder from the repository root:
+
+```bash
+URL=https://github.com/Cluntip/ham10000-skin-lesion-classifier/releases/download/v1.0
+curl -L -o models/final_model.keras "$URL/final_model.keras"
+curl -L -o models/inference_config.json "$URL/inference_config.json"
+python -m src.predict path/to/image.jpg      # check that the model loads
+```
+
+To rebuild them from the checkpoints instead, see the export command in the main README (section 6).
 
 ## Model C checkpoints
 

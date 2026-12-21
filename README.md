@@ -84,8 +84,8 @@ ham10000-skin-lesion-classifier/
 ├── models/              final saved model and preprocessing objects
 ├── app/                 Gradio demo application
 ├── website/             isolated React + GSAP + FastAPI multi-model web app
-├── docs/                IEEE technical report PDF, drafts, figures, and results JSONs
-├── report/              presentation slides and demo video
+├── docs/                report drafts and sources, figures, and results JSONs
+├── report/              report PDF, presentation slides and demo video
 └── tests/               unit tests
 ```
 
@@ -120,10 +120,20 @@ python -m src.evaluate --config configs/base.yaml --model path/to/model.keras   
 python -m src.evaluate --config configs/resnet50_frozen.yaml --weights experiments/checkpoints/resnet50_frozen_seed42.weights.h5  # a checkpoint from src.train
 python -m src.evaluate --config configs/base.yaml --summary                     # side-by-side comparison of all evaluated models
 python -m src.run_evaluation val                          # whole validation evaluation in one command (all models, comparison, threshold, export)
-python -m src.predict --export-weights <w>.weights.h5 --config <cfg>.yaml        # final checkpoint -> models/final_model.keras
-python -m src.run_evaluation threshold --config <cfg>.yaml --weights <w42>  # final model's melanoma threshold, on validation
-python -m src.run_evaluation test --config <cfg>.yaml --weights 42=<w42> 7=<w7> 123=<w123> --rehearse  # same steps on validation: check the command first
-python -m src.run_evaluation test --config <cfg>.yaml --weights 42=<w42> 7=<w7> 123=<w123> --confirm-final  # final model + baselines on the test split (once)
+python -m src.baselines --config configs/base.yaml --model logreg               # a baseline (majority / logreg / mlp), logged in the experiment table
+```
+
+The final model is Model C `batch_64` (seeds 42, 43, 44). With its three checkpoints in `experiments/checkpoints/` (SHA-256 values in `experiments/model_c/finalist_comparison.json`):
+
+```bash
+C=configs/resnet50_finetune_batch_64.yaml; W=experiments/checkpoints/model_c_seed
+python -m src.run_evaluation threshold --config $C --weights ${W}42.weights.h5                       # melanoma threshold, chosen on validation
+python -m src.run_evaluation test --config $C --weights 42=${W}42.weights.h5 43=${W}43.weights.h5 44=${W}44.weights.h5 --mel-threshold <t> --rehearse       # same steps on validation: check the command first
+python -m src.run_evaluation test --config $C --weights 42=${W}42.weights.h5 43=${W}43.weights.h5 44=${W}44.weights.h5 --mel-threshold <t> --confirm-final  # final model + baselines on the test split (once)
+python -m src.predict --export-weights ${W}42.weights.h5 --config $C                                 # final checkpoint -> models/final_model.keras
+```
+
+```bash
 python -m src.predict path/to/image.jpg                    # single-image prediction
 python -m src.predict path/to/image.jpg --benchmark 50     # inference time per image and model size
 pip install -r app/requirements.txt && python app/app.py   # live demo (--model-dir for another model folder)

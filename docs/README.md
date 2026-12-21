@@ -1,6 +1,9 @@
 # docs/
 
-Final deliverables: the technical report (PDF, IEEE conference format, 8 to 10 pages) and the presentation slides.
+Working files of the report: drafts, figures, results JSONs, and the HTML sources of the
+report (`report_source.html`) and slides (`slides_source.html`). The finished PDFs are in
+[`report/`](../report/): render a source with a Chromium-based browser (*Print → Save as PDF*,
+no headers/footers) to `report/AIE231_HAM10000_Report.pdf` or `report/AIE231_HAM10000_Slides.pdf`.
 
 ## Model Architect work package
 

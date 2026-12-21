@@ -1,7 +1,7 @@
 {
   "run_id": "20261218-194307_resnet50_finetune_lower_lr_s42",
   "date": "2026-12-18T19:43:07",
-  "author": "Marwan280",
+  "author": "Marwan",
   "study": "",
   "studies": [],
   "factor": "train.learning_rate",

@@ -345,7 +345,7 @@
       <span style="color:var(--teal);">Transfer Learning</span>, Controlled Ablations &amp; Clinical Triage
     </h1>
     <p style="font-size:14pt; color:#B7BFCE; max-width:9.5in; line-height:1.45;">
-      A leak-free, reproducible TensorFlow/Keras pipeline comparing classical baselines, a custom scratch CNN, frozen ResNet-50, and 3-seed fine-tuned ResNet-50 across 36 tracked experiments.
+      A leak-free, reproducible TensorFlow/Keras pipeline comparing classical baselines, a custom scratch CNN, frozen ResNet-50, and 3-seed fine-tuned ResNet-50 across 39 tracked runs.
     </p>
   </div>
 
@@ -562,7 +562,7 @@
             <tr><td>Augmentation <strong>Off</strong></td><td class="num">3</td><td class="num">50.1%</td><td class="num">0.180</td><td class="num">ep-5: 0.205</td></tr>
           </tbody>
         </table>
-        <p style="font-size:9pt; color:#545E70; margin-top:8px;">*Noisy val_loss restored epoch 2 vs epoch 5 peak (0.2075); 63/63 unit tests pass covering cache parity &amp; split disjointness.</p>
+        <p style="font-size:9pt; color:#545E70; margin-top:8px;">*Noisy val_loss restored epoch 2 vs epoch 5 peak (0.2075); 107/107 unit tests pass covering cache parity &amp; split disjointness.</p>
       </div>
     </div>
   </div>
@@ -785,7 +785,7 @@
     </div>
   </div>
   <div class="slide-foot">
-    <span>36 total runs tracked automatically in experiments/experiment_log.csv</span>
+    <span>39 runs (36 neural + 3 baselines) tracked automatically in experiments/experiment_log.csv</span>
     <span>Slide 7 / 12</span>
   </div>
 </section>
@@ -1015,7 +1015,7 @@
 
       <div class="card amber-border">
         <div class="card-label amber">Bonus: Automated CI &amp; Tests</div>
-        <div style="font-size:16pt; font-weight:700; color:#FAF8F3; margin:4px 0;">12 Suites / 63+ Tests</div>
+        <div style="font-size:16pt; font-weight:700; color:#FAF8F3; margin:4px 0;">12 Files / 107 Tests</div>
         <p style="font-size:9.3pt; color:#B7BFCE; line-height:1.38;">
           GitHub Actions (<code>tests.yml</code>) runs <code>pytest</code> on every push &amp; PR: split leakage, param counts, BN freeze &amp; export parity.
         </p>

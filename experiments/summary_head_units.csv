@@ -1,0 +1,4 @@
+study,factor_value,setup_hash,model,n_seeds,seeds,val_macro_f1_mean,val_macro_f1_std,val_macro_f1,val_accuracy_mean,val_accuracy_std,val_accuracy,val_loss_mean,val_loss_std,val_loss
+head_units,64,b594b31bf7,resnet50_frozen,1,42,0.5237680673599243,,0.524,0.6697736382484436,,0.670,0.8126649260520935,,0.813
+head_units,128,2c283456c3,resnet50_frozen,1,42,0.5843901038169861,,0.584,0.7070572376251221,,0.707,0.72263503074646,,0.723
+head_units,256,f0659c4a97,resnet50_frozen,1,42,0.5461298823356628,,0.546,0.6597869396209717,,0.660,0.805354118347168,,0.805

@@ -1,8 +1,8 @@
-# Tuning results: learning rate, batch size, optimizer
+# Tuning results: learning rate, batch size, optimizer, architecture factor
 
 Work package 5, Experimentation Engineer (Amr). Draft of the hyperparameter-tuning part of report section 5. The protocol (reference configuration, one-factor-at-a-time rule, selection rule, fit labels) is in [`experimentation_plan.md`](experimentation_plan.md).
 
-> **Updated 21 Dec.** The final model is Model C (fine-tuned ResNet-50). Its tuning, run by the Model Architect, is summarised in 5.9. The run-time problem of 5.6 is solved by the cached input pipeline. Sections 5.1–5.5 are unchanged: they describe the Model A studies of 16 Dec.
+> **Updated 22 Dec.** The final model is Model C (fine-tuned ResNet-50). Its tuning, run by the Model Architect, is summarised in 5.9. The run-time problem of 5.6 is solved by the cached input pipeline. The architecture factor is done (5.10), and the three baselines are now in the experiment table (5.11). Sections 5.1–5.5 are unchanged: they describe the Model A studies of 16 Dec.
 
 ## Setup
 
@@ -86,11 +86,11 @@ The fit label is the automatic first label from `src/curves.py`; 5.5 discusses t
 | Batch size | **64** (0.269) | 32 (0.262) | 0.007 |
 | Optimizer | **Adam** (0.262) | SGD + momentum (0.143) | 0.119 |
 
-1. **Stop on the metric we select by.** Early stopping should monitor validation macro-F1 (mode `max`), or validation loss with more patience (8–10). It reacts to a noisy validation loss and stops runs that are still improving; the reference run lost 0.058 macro-F1 this way. *Status 21 Dec:* `src/train.py` still monitors validation loss. The final model shows the same pattern: the seed-44 runs of both Model C finalists restored epoch 1 and stopped at epoch 6. Whichever rule the team keeps, the report must state it, and that every run is compared at its lowest-validation-loss epoch.
+1. **Stop on the metric we select by.** Early stopping should monitor validation macro-F1 (mode `max`), or validation loss with more patience (8–10). It reacts to a noisy validation loss and stops runs that are still improving; the reference run lost 0.058 macro-F1 this way. *Status 21 Dec:* `src/train.py` still monitors validation loss. The final model shows the same pattern: the seed-44 runs of both Model C finalists restored epoch 1 and stopped at epoch 6. Whichever rule the team keeps, the report must state it, and that every run is compared at its lowest-validation-loss epoch. *Decision 22 Dec:* validation loss stays, because spec 3.4 asks for "early stopping based on validation loss"; the report states the rule and its cost (sections IV-F and VII).
 2. **The learning-rate and batch-size margins are within noise.** Only the optimizer result is clear-cut. Because the final model is Model C, Model A's close values are reported as ties and not tested further.
 3. **The combination (Adam, 0.0001, batch 64) has not been trained together.** That is the limit of one-factor-at-a-time tuning. It is not needed for the final model.
 4. **Model A (0.26) is below the MLP baseline (0.391) and far below Model B (0.584) and Model C (0.610).** As planned, the learning-rate study was repeated on the final model, together with batch size, class weighting and dropout (5.9).
-5. **The architecture factor** required by spec 3.5 (for example the number of filters or units) is not covered here. *Status 21 Dec:* no run yet. `configs/resnet50_frozen_head_64.yaml` exists, so the head width of Model B (64 / 128 / 256 units, 128 being the cached reference run) is the cheapest option: about 13 minutes per run.
+5. **The architecture factor** required by spec 3.5: done on 21 Dec as the head width of Model B (64 / 128 / 256 units). See 5.10.
 
 ## 5.8 Limitations
 
@@ -123,12 +123,41 @@ What this adds to the Model A studies:
 - **Class weights.** Tempering the weights (power 0.5) beat both no weights and full inverse-frequency weights. On Model A, the full class weights were the likely cause of the unstable batch-16 run (5.3).
 - **Optimizer.** Model C uses Adam. This was not re-tested; it follows from the Model A study (5.4).
 
+## 5.10 Architecture factor: Model B head width
+
+The width of Model B's hidden Dense layer, everything else at Model B's cached reference (seed 42, Colab T4, validation macro-F1). Width 128 is the Model Architect's cached reference run; 64 and 256 were run by the Experimentation Engineer with `configs/resnet50_frozen_head_64.yaml` and `configs/resnet50_frozen_head_256.yaml`.
+
+| Head width | Trainable parameters | Validation macro-F1 | Accuracy | Best / last epoch | Time | Run |
+|---|---:|---:|---:|---|---:|---|
+| 64 | 131,591 | 0.524 | 0.670 | 8 / 13 | 9.7 min | `20261221-205728_resnet50_frozen_head_64_s42` |
+| **128** | 263,175 | **0.584** | 0.707 | 14 / 19 | 13.1 min | `20261218-124315_resnet50_frozen_cached_reference_s42` |
+| 256 | 526,343 | 0.546 | 0.660 | 8 / 13 | 9.6 min | `20261221-210737_resnet50_frozen_head_256_s42` |
+
+- **128 stays** for Models B and C: it has the best validation macro-F1.
+- **The gap between 128 and 256 is within run-to-run variation.** The same 128-unit setup scored 0.557 on a laptop RTX 3050 Ti (Youssef, 19 Dec). Width 64 is the lowest in both comparisons.
+- **Width 64 was still improving** when early stopping restored epoch 8: its macro-F1 was 0.567 at the last epoch. With validation loss as the stopping rule (5.7, item 1) the comparison is made at each run's lowest-validation-loss epoch.
+- **Versions.** The 64 and 256 runs used Colab's TensorFlow 2.22.0, Keras 3.15.1 and NumPy 2.4.6; the 128 run used the pinned versions. Each record lists its versions.
+- `python -m src.experiments summary --study head_units` prints this table; the curves are in `experiments/curves/study_head_units_val_macro_f1.png`.
+
+## 5.11 Baselines in the experiment table
+
+The three baselines of spec 3.3 are now logged like the neural runs (study `baselines`, `python -m src.baselines --config configs/base.yaml --model majority|logreg|mlp`). Their records carry their own settings (sklearn solver, 64 × 64 inputs, no class weights or augmentation), exact parameter counts and per-class metrics.
+
+| Baseline | Parameters | Validation macro-F1 | Accuracy | Melanoma recall |
+|---|---:|---:|---:|---:|
+| Majority class | 0 | 0.115 | 0.670 | 0.000 |
+| Logistic regression (64 px) | 86,023 | 0.319 | 0.637 | 0.246 |
+| MLP, 128 units (64 px) | 1,573,895 | 0.391 | 0.706 | 0.180 |
+
+**The thread count changed the MLP result.** On a many-core machine the same code first gave the MLP 0.365 macro-F1 instead of 0.391: the floating-point sums are split across a different number of CPU threads, and the small differences grow during training. `src/baselines.py` now always trains and predicts with 2 threads (the free Colab CPU of the original run), which reproduces the saved probabilities exactly. The neural runs are compared over 3 seeds for the same reason (5.9).
+
 ## Reproduce
 
 ```bash
 python -m src.experiments run --study learning_rate    # also batch_size, optimizer
 python -m src.experiments plot --study learning_rate --metric val_macro_f1
 python -m src.experiments summary --study learning_rate
+python -m src.experiments summary --study head_units      # architecture factor (Model B, already logged)
 ```
 
 On Colab, open `notebooks/05_tuning_studies.ipynb` and choose *Run all*. Runs that are already logged are reused, not trained again.

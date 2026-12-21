@@ -2,8 +2,10 @@
   "run_id": "20261221-205728_resnet50_frozen_head_64_s42",
   "date": "2026-12-21T20:57:28",
   "author": "Amr",
-  "study": "",
-  "studies": [],
+  "study": "head_units",
+  "studies": [
+    "head_units"
+  ],
   "factor": "model.head_units",
   "factor_value": 64,
   "model": "resnet50_frozen",
