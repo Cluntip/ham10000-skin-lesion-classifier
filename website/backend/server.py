@@ -3,9 +3,10 @@
 Lives completely inside ``website/backend/``. Automatically loads real Keras
 models from ``website/models/{model_a,model_b,model_c}/final_model.keras`` (or
 ``../models/final_model.keras`` for Model C) when TensorFlow is available.
-Falls back cleanly to a clearly-badged deterministic preview engine when model
-files or TensorFlow are not present locally, so the UI can be tested and
-recorded before Colab weights arrive.
+Falls back to a deterministic *simulated* output (badged "Simulated" in the UI)
+when model files or TensorFlow are not present locally, so the UI can be
+tested before the trained weights are copied in. Simulated numbers are not
+model predictions; present the site with the real ``.keras`` files loaded.
 """
 
 from __future__ import annotations
@@ -97,7 +98,9 @@ MODEL_CATALOG = {
     },
 }
 
-# Exact recorded HAM10000 validation behavior for the two bundled real lesion samples
+# Simulated-mode outputs for the two bundled lesion samples. The model_b rows are
+# the real Model B outputs shown by the Gradio demo (report Fig. 8: mel 93.8 %,
+# akiec -> bcc 99.3 %). The model_a and model_c rows are illustrative only.
 KNOWN_SAMPLE_PROBS: dict[str, dict[str, list[float]]] = {
     "melanoma_sample": {
         "model_a": [0.062, 0.041, 0.035, 0.094, 0.618, 0.132, 0.018],
@@ -168,10 +171,27 @@ class ModelRegistry:
 registry = ModelRegistry()
 
 
-def preprocess_rgb(image: Image.Image) -> np.ndarray:
-    """Match src/data.py:load_image — RGB resized to 224x224 float32 in [0, 1]."""
-    rgb = image.convert("RGB").resize((224, 224), Image.Resampling.BILINEAR)
-    return np.asarray(rgb, dtype=np.float32) / 255.0
+def preprocess_rgb(image: Image.Image, raw: bytes | None = None) -> np.ndarray:
+    """Match src/data.py:load_image — decode, scale to [0, 1], resize to 224x224.
+
+    With TensorFlow installed (needed for live models anyway) the uploaded
+    bytes go through the same ``tf.io.decode_image`` / ``tf.image`` calls as
+    training, so live predictions see exactly the training input. Without
+    TensorFlow, or for a format TensorFlow cannot decode, Pillow is used.
+    """
+    if registry.tf_available:
+        import tensorflow as tf
+
+        try:
+            decoded = tf.io.decode_image(raw, channels=3, expand_animations=False) if raw else None
+        except (tf.errors.InvalidArgumentError, ValueError):
+            decoded = None
+        if decoded is None:
+            decoded = tf.convert_to_tensor(np.asarray(image.convert("RGB"), dtype=np.uint8))
+        scaled = tf.image.convert_image_dtype(decoded, tf.float32)
+        return tf.image.resize(scaled, (224, 224)).numpy().astype(np.float32)
+    resized = image.convert("RGB").resize((224, 224), Image.Resampling.BILINEAR)
+    return np.asarray(resized, dtype=np.float32) / 255.0
 
 
 def _softmax(logits: np.ndarray) -> np.ndarray:
@@ -181,7 +201,7 @@ def _softmax(logits: np.ndarray) -> np.ndarray:
 
 
 def _preview_probabilities(arr: np.ndarray, model_id: str, sample_id: str | None) -> np.ndarray:
-    """Deterministic, image-sensitive preview distribution when .keras is absent."""
+    """Simulated (not a model) distribution used when no .keras file is loaded."""
     if sample_id and sample_id in KNOWN_SAMPLE_PROBS:
         return np.asarray(KNOWN_SAMPLE_PROBS[sample_id][model_id], dtype=np.float32)
 
@@ -314,7 +334,7 @@ async def predict(
         image = Image.open(io.BytesIO(raw))
         orig_w, orig_h = image.size
         img_format = image.format or "JPEG"
-        arr = preprocess_rgb(image)
+        arr = preprocess_rgb(image, raw)
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"Invalid image upload: {exc}") from exc
 

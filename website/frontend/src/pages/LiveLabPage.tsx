@@ -210,7 +210,7 @@ export function LiveLabPage({ onReloadModels }: { onReloadModels: () => Promise<
       const data = await res.json()
       await onReloadModels()
       const n = data.live_models?.length ?? 0
-      showToast(n > 0 ? `${n} live Keras model(s) active` : 'No .keras files found yet — staying in Preview')
+      showToast(n > 0 ? `${n} live Keras model(s) active` : 'No .keras files found yet — outputs stay simulated')
       if (selectedFile) await runPrediction(selectedFile, activeSampleId)
     } finally {
       setReloading(false)
@@ -386,7 +386,7 @@ export function LiveLabPage({ onReloadModels }: { onReloadModels: () => Promise<
 
             {anyPreview && !error && (
               <div className="rounded-2xl bg-[#EBE6DD] px-4 py-3 text-[13px] text-[#5E5A52]">
-                <strong className="text-[#171614]">Preview Engine:</strong> Drop exported{' '}
+                <strong className="text-[#171614]">Simulated output, not a model prediction.</strong> Drop exported{' '}
                 <code className="rounded bg-black/[0.06] px-1.5 py-0.5 text-[12px] text-[#171614]">
                   final_model.keras
                 </code>{' '}
@@ -453,7 +453,7 @@ export function LiveLabPage({ onReloadModels }: { onReloadModels: () => Promise<
                                   : 'text-[#8A8479]'
                             }`}
                           >
-                            {card.mode === 'live' ? 'Live' : 'Preview'}
+                            {card.mode === 'live' ? 'Live' : 'Simulated'}
                           </span>
                         </div>
 

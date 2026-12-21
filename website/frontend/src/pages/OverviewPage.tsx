@@ -250,9 +250,9 @@ export function OverviewPage() {
                     </div>
                     <div className="text-right tabular-nums">
                       <div className="text-[15px] font-bold text-[#E85D3F]">
-                        {sampleTab === '0' ? '95.1% mel' : '95.1% malignant'}
+                        {sampleTab === '0' ? '93.8% mel' : '99.8% malignant'}
                       </div>
-                      <div className="text-[11px] text-[#B8B4AC]">Model C · 18.7 ms</div>
+                      <div className="text-[11px] text-[#B8B4AC]">Model B · Gradio demo · 18.3 ms T4</div>
                     </div>
                   </div>
                 </OpticalLoupe>
@@ -482,7 +482,7 @@ export function OverviewPage() {
                       <span className="tabular-nums font-display text-[20px] font-bold">24.2 MB</span>
                     </div>
                     <div className="mt-1 text-[13px] font-medium opacity-85">
-                      4× smaller on disk · 0.574 Macro-F1 (zero drop) · 18.3 ms GPU inference
+                      4× smaller on disk · 0.574 Macro-F1 (no drop) · 100 ms per image on CPU
                     </div>
                   </div>
                 </div>
