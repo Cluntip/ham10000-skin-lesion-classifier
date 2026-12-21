@@ -49,7 +49,7 @@ Every study includes `base.yaml` itself as its middle value. The reference run i
 | Learning rate | `train.learning_rate` | 0.01, **0.001**, 0.0001 | One decade either side of Adam's default: too high (unstable or diverging loss), default, too low (slow convergence). |
 | Batch size | `train.batch_size` | 16, **32**, 64 | Powers of two around the reference. Smaller batches give noisier gradients (a mild regulariser) and more updates per epoch but slower epochs; larger batches are faster per epoch but may generalise worse. |
 | Optimizer | `train.optimizer` | SGD, SGD + momentum 0.9, **Adam** | The three optimizers the spec requires (section 3.4). Momentum smooths SGD's updates; Adam adapts the step size per parameter. |
-| Architecture factor | to be agreed with the Model Architect | 3 values | Required by spec 3.5: for example the number of filters of the custom CNN, or the units of the classifier head. |
+| Architecture factor | Model B head width (`model.head_units`) | 64 / **128** / 256 | Required by spec 3.5. Run on Model B (frozen ResNet-50), study `head_units`; results in `tuning_results.md` 5.10. |
 
 Bold = reference value. 3 configs per study × 1 seed, with the reference shared: **7 runs** in total.
 
@@ -110,5 +110,5 @@ The summary reports the mean ± sample standard deviation (`ddof=1`) of every va
 | 3 (Weeks 11–12) | Reuse one reference run across studies, record versions/GPU per run, import Model B's run into the log, Colab notebook `05_tuning_studies.ipynb` | ✅ done; Model A builder merged (PR #5) |
 | 4 (Week 13) | Run the 7 study runs on a Colab GPU, interpret the curves, choose the values on validation, write report section 5 | ✅ done 16 Dec: results in [`tuning_results.md`](tuning_results.md) |
 | 4 (Week 13) | 3-seed final run | ✅ done by the Model Architect on Model C (batch 64: 0.610 ± 0.004, [`tuning_results.md`](tuning_results.md) 5.9) |
-| 4 (Week 13) | Architecture factor (owner to agree) | open on 21 Dec |
+| 4 (Week 13) | Architecture factor | ✅ done 21 Dec by the Experimentation Engineer: Model B head width 64 / 128 / 256 → 0.524 / 0.584 / 0.546; 128 kept |
 | Week 14 | Present the experiments section | |
