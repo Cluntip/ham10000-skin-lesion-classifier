@@ -22,7 +22,7 @@
       letter-spacing: 0.4px;
     }
     @bottom-center {
-      content: counter(page);
+      content: counter(page) " / " counter(pages);
       font-family: "Times New Roman", Georgia, serif;
       font-size: 8.5pt;
       color: #333;
@@ -315,7 +315,7 @@
 
 <!-- ==================== 1. ABSTRACT ==================== -->
 <div class="abstract-box">
-  <p><span class="abs-label">Abstract—</span>Automated dermatoscopic triage of pigmented skin lesions faces two core statistical challenges: extreme 58.3:1 class imbalance and asymmetric clinical error costs where missed melanomas are far costlier than benign biopsies. We present an end-to-end, reproducible 7-class classification pipeline on the HAM10000 dataset (10,015 images across 7,470 lesions) enforcing strict lesion-grouped 70/15/15 splits, shared preprocessing, and validation-only model selection. We benchmark two classical baselines (Logistic Regression, 0.319 macro-F1; 128-unit MLP, 0.391 macro-F1) against three neural architectures with verified hand parameter counts: a scratch 4-block CNN (Model A, 258,247 parameters, 0.262 macro-F1), a frozen ImageNet ResNet-50 (Model B, 263,175 trainable parameters, 0.584 macro-F1), and a partially fine-tuned ResNet-50 unfreezing <code>conv5_block3</code> (Model C, 4,722,695 trainable parameters). Across 34 logged experiments, an in-memory <code>uint8</code> cached input pipeline cut Model B Tesla T4 training time 3.1&times; (40.8 to 13.1 min), a manual <code>tf.GradientTape</code> step verified exact gradient flow (loss 0.661004 &rarr; 0.642820), and a 3-seed finalist check selected Model C (<code>batch_64</code>, class-weight power 0.5) at <strong>0.6096 &plusmn; 0.0038</strong> validation macro-F1, <strong>76.52% &plusmn; 0.49%</strong> accuracy, and <strong>61.68% &plusmn; 3.74%</strong> melanoma recall (0.940 macro AUC). Validation error analysis identified benign-to-melanoma false alarms (<code>nv &rarr; mel</code>) and facial sun-damaged look-alikes (<code>akiec</code>/<code>bcc</code>/<code>bkl</code>) as primary failure modes; tuning a clinical melanoma safety threshold (<em>t</em> = 0.20) raised melanoma recall from 61.7% to 85.0% (+23.3 pts) at 4.7 referrals per extra melanoma caught. Finally, we deploy a single-entry-point inference CLI, Gradio triage demo, automated GitHub Actions CI suite, and dynamic-range <code>int8</code> TFLite compression reducing model size 4&times; (96.1 MB &rarr; 24.2 MB) with zero macro-F1 loss. Held-out test evaluation remains strictly locked pending final one-time execution.</p>
+  <p><span class="abs-label">Abstract—</span>Automated dermatoscopic triage of pigmented skin lesions faces two core statistical challenges: extreme 58.3:1 class imbalance and asymmetric clinical error costs where missed melanomas are far costlier than benign biopsies. We present an end-to-end, reproducible 7-class classification pipeline on the HAM10000 dataset (10,015 images across 7,470 lesions) enforcing strict lesion-grouped 70/15/15 splits, shared preprocessing, and validation-only model selection. We benchmark two classical baselines (Logistic Regression, 0.319 macro-F1; 128-unit MLP, 0.391 macro-F1) against three neural architectures with verified hand parameter counts: a scratch 4-block CNN (Model A, 258,247 parameters, 0.262 macro-F1), a frozen ImageNet ResNet-50 (Model B, 263,175 trainable parameters, 0.584 macro-F1), and a partially fine-tuned ResNet-50 unfreezing <code>conv5_block3</code> (Model C, 4,722,695 trainable parameters). Across 39 logged runs, an in-memory <code>uint8</code> cached input pipeline cut Model B Tesla T4 training time 3.1&times; (40.8 to 13.1 min), a manual <code>tf.GradientTape</code> step verified exact gradient flow (loss 0.661004 &rarr; 0.642820), and a 3-seed finalist check selected Model C (<code>batch_64</code>, class-weight power 0.5) at <strong>0.6096 &plusmn; 0.0038</strong> validation macro-F1, <strong>76.52% &plusmn; 0.49%</strong> accuracy, and <strong>61.68% &plusmn; 3.74%</strong> melanoma recall (0.940 macro AUC). Validation error analysis identified benign-to-melanoma false alarms (<code>nv &rarr; mel</code>) and facial sun-damaged look-alikes (<code>akiec</code>/<code>bcc</code>/<code>bkl</code>) as primary failure modes; tuning a clinical melanoma safety threshold (<em>t</em> = 0.20) raised melanoma recall from 61.7% to 85.0% (+23.3 pts) at 4.7 referrals per extra melanoma caught. Finally, we deploy a single-entry-point inference CLI, Gradio triage demo, automated GitHub Actions CI suite, and dynamic-range <code>int8</code> TFLite compression reducing model size 4&times; (96.1 MB &rarr; 24.2 MB) with zero macro-F1 loss. Held-out test evaluation remains strictly locked pending final one-time execution.</p>
   <div class="index-terms"><strong><em>Index Terms—</em></strong>Skin lesion classification, HAM10000, ResNet-50 transfer learning, class imbalance, macro-F1, clinical thresholding, TFLite quantization.</div>
 </div>
 
@@ -404,9 +404,67 @@
 </ul>
 
 <h3>C. Neural Architectures &amp; Hand Parameter Counts</h3>
-<p>We designed and compared three progressively deeper neural architectures in <code>src/models.py</code> (Fig. 1, Table IV), verifying every analytical hand parameter count against Keras <code>model.summary()</code> in automated unit tests.</p>
+<p>We designed and compared three progressively deeper neural architectures in <code>src/models.py</code> (Fig. 1a for Model A, Fig. 1b for Models B and C, Table IV), verifying every analytical hand parameter count against Keras <code>model.summary()</code> in automated unit tests.</p>
 
 <figure class="span-all">
+  <svg viewBox="0 0 860 122" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-height:1.12in;display:block;margin:0 auto 5px;font-family:'Times New Roman',Georgia,serif;">
+    <defs>
+      <marker id="arrA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#2c3e50"/>
+      </marker>
+    </defs>
+    <text x="6" y="11" font-size="10.2" font-weight="bold" fill="#1a2b49">(a) Model A &#8212; custom CNN, every layer (ReLU, same padding)</text>
+    <rect x="6.0" y="18" width="98" height="70" rx="4" fill="#eef2f7" stroke="#1a2b49" stroke-width="1.1"/>
+    <text x="55.0" y="33" text-anchor="middle" font-size="10" font-weight="bold" fill="#0b1628">Input</text>
+    <text x="55.0" y="48" text-anchor="middle" font-size="9.4" fill="#222">224&#215;224&#215;3</text>
+    <text x="55.0" y="62" text-anchor="middle" font-size="9.2" fill="#333">float32 [0, 1]</text>
+    <text x="55.0" y="77" text-anchor="middle" font-size="8.8" fill="#555">0 params</text>
+    <line x1="104.0" y1="53" x2="111.4" y2="53" stroke="#2c3e50" stroke-width="1.2" marker-end="url(#arrA)"/>
+    <rect x="113.4" y="18" width="98" height="70" rx="4" fill="#dce6f2" stroke="#2c4a70" stroke-width="1.1"/>
+    <text x="162.4" y="33" text-anchor="middle" font-size="10" font-weight="bold" fill="#0b1628">Conv 3&#215;3, 32</text>
+    <text x="162.4" y="48" text-anchor="middle" font-size="9.4" fill="#222">224&#215;224&#215;32</text>
+    <text x="162.4" y="62" text-anchor="middle" font-size="9.2" fill="#333">896 params</text>
+    <text x="162.4" y="77" text-anchor="middle" font-size="8.8" fill="#555">MaxPool &#8594; 112&#215;112&#215;32</text>
+    <line x1="211.4" y1="53" x2="218.8" y2="53" stroke="#2c3e50" stroke-width="1.2" marker-end="url(#arrA)"/>
+    <rect x="220.8" y="18" width="98" height="70" rx="4" fill="#dce6f2" stroke="#2c4a70" stroke-width="1.1"/>
+    <text x="269.8" y="33" text-anchor="middle" font-size="10" font-weight="bold" fill="#0b1628">Conv 3&#215;3, 64</text>
+    <text x="269.8" y="48" text-anchor="middle" font-size="9.4" fill="#222">112&#215;112&#215;64</text>
+    <text x="269.8" y="62" text-anchor="middle" font-size="9.2" fill="#333">18,496 params</text>
+    <text x="269.8" y="77" text-anchor="middle" font-size="8.8" fill="#555">MaxPool &#8594; 56&#215;56&#215;64</text>
+    <line x1="318.8" y1="53" x2="326.2" y2="53" stroke="#2c3e50" stroke-width="1.2" marker-end="url(#arrA)"/>
+    <rect x="328.2" y="18" width="98" height="70" rx="4" fill="#dce6f2" stroke="#2c4a70" stroke-width="1.1"/>
+    <text x="377.2" y="33" text-anchor="middle" font-size="10" font-weight="bold" fill="#0b1628">Conv 3&#215;3, 128</text>
+    <text x="377.2" y="48" text-anchor="middle" font-size="9.4" fill="#222">56&#215;56&#215;128</text>
+    <text x="377.2" y="62" text-anchor="middle" font-size="9.2" fill="#333">73,856 params</text>
+    <text x="377.2" y="77" text-anchor="middle" font-size="8.8" fill="#555">MaxPool &#8594; 28&#215;28&#215;128</text>
+    <line x1="426.2" y1="53" x2="433.6" y2="53" stroke="#2c3e50" stroke-width="1.2" marker-end="url(#arrA)"/>
+    <rect x="435.6" y="18" width="98" height="70" rx="4" fill="#dce6f2" stroke="#2c4a70" stroke-width="1.1"/>
+    <text x="484.6" y="33" text-anchor="middle" font-size="10" font-weight="bold" fill="#0b1628">Conv 3&#215;3, 128</text>
+    <text x="484.6" y="48" text-anchor="middle" font-size="9.4" fill="#222">28&#215;28&#215;128</text>
+    <text x="484.6" y="62" text-anchor="middle" font-size="9.2" fill="#333">147,584 params</text>
+    <text x="484.6" y="77" text-anchor="middle" font-size="8.8" fill="#555">(no pooling)</text>
+    <line x1="533.6" y1="53" x2="541.0" y2="53" stroke="#2c3e50" stroke-width="1.2" marker-end="url(#arrA)"/>
+    <rect x="543.0" y="18" width="98" height="70" rx="4" fill="#eef2f7" stroke="#4a607a" stroke-width="1.1"/>
+    <text x="592.0" y="33" text-anchor="middle" font-size="10" font-weight="bold" fill="#0b1628">GAP 2D</text>
+    <text x="592.0" y="48" text-anchor="middle" font-size="9.4" fill="#222">28&#215;28&#215;128</text>
+    <text x="592.0" y="62" text-anchor="middle" font-size="9.2" fill="#333">&#8594; 128</text>
+    <text x="592.0" y="77" text-anchor="middle" font-size="8.8" fill="#555">0 params</text>
+    <line x1="641.0" y1="53" x2="648.4" y2="53" stroke="#2c3e50" stroke-width="1.2" marker-end="url(#arrA)"/>
+    <rect x="650.4" y="18" width="98" height="70" rx="4" fill="#e6f5f2" stroke="#1b7a6e" stroke-width="1.1"/>
+    <text x="699.4" y="33" text-anchor="middle" font-size="10" font-weight="bold" fill="#0f4c44">Dense 128, ReLU</text>
+    <text x="699.4" y="48" text-anchor="middle" font-size="9.4" fill="#222">128</text>
+    <text x="699.4" y="62" text-anchor="middle" font-size="9.2" fill="#333">16,512 params</text>
+    <text x="699.4" y="77" text-anchor="middle" font-size="8.8" fill="#555">Dropout 0.3 &#8594; 128</text>
+    <line x1="748.4" y1="53" x2="755.8" y2="53" stroke="#2c3e50" stroke-width="1.2" marker-end="url(#arrA)"/>
+    <rect x="757.8" y="18" width="98" height="70" rx="4" fill="#e6f5f2" stroke="#1b7a6e" stroke-width="1.1"/>
+    <text x="806.8" y="33" text-anchor="middle" font-size="10" font-weight="bold" fill="#0f4c44">Dense 7, Softmax</text>
+    <text x="806.8" y="48" text-anchor="middle" font-size="9.4" fill="#222">7</text>
+    <text x="806.8" y="62" text-anchor="middle" font-size="9.2" fill="#333">903 params</text>
+    <text x="806.8" y="77" text-anchor="middle" font-size="8.8" fill="#555">class probabilities</text>
+    <rect x="6" y="96" width="848" height="22" rx="4" fill="#f3f5f8" stroke="#cfd8e3" stroke-width="0.9"/>
+    <text x="430" y="111" text-anchor="middle" font-size="10" fill="#111"><tspan font-weight="bold" fill="#1a2b49">Model A total:</tspan> 258,247 parameters, all trainable (= <tspan font-family="monospace" font-size="9">model.summary()</tspan>) &#160;|&#160; each 2&#215;2 max-pool halves the size: 224 &#8594; 112 &#8594; 56 &#8594; 28</text>
+  </svg>
+  <div style="font-family:'Times New Roman',Georgia,serif;font-size:7.6pt;font-weight:bold;color:#1a2b49;margin:2px 0 1px 0.6%;">(b) Models B and C &#8212; ResNet-50 transfer learning</div>
   <svg viewBox="0 0 860 172" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-height:1.58in;display:block;margin:0 auto;font-family:'Times New Roman',Georgia,serif;">
     <defs>
       <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
@@ -464,7 +522,7 @@
       <tspan font-weight="bold" fill="#a6281c">Model C Trainable:</tspan> 4,722,695 (19.8%, initialized from Model B)
     </text>
   </svg>
-  <figcaption><strong>Fig. 1.</strong> ResNet-50 transfer-learning architecture shared by Model B (frozen backbone, 263,175 trainable params) and Model C (<code>conv5_block3</code> unfrozen, 4,722,695 trainable params). Embedding RGB&rarr;BGR reversal and ImageNet mean subtraction inside the Keras graph ensures exported inference matches training exactly.</figcaption>
+  <figcaption><strong>Fig. 1.</strong> <em>(a)</em> Model A (custom CNN) layer by layer, with the output shape and parameter count of every layer. <em>(b)</em> ResNet-50 transfer-learning architecture shared by Model B (frozen backbone, 263,175 trainable params) and Model C (<code>conv5_block3</code> unfrozen, 4,722,695 trainable params). Embedding RGB&rarr;BGR reversal and ImageNet mean subtraction inside the Keras graph ensures exported inference matches training exactly.</figcaption>
 </figure>
 
 <p><strong>Model A — Custom Scratch CNN (258,247 params):</strong> Four <code>3&times;3</code> <code>same</code>-padded ReLU convolutions (32, 64, 128, 128 filters) interleaved with three <code>2&times;2</code> max-pooling layers, followed by Global Average Pooling (GAP), Dense(128, ReLU), Dropout(0.3), and Dense(7, Softmax). Using <code>3&times;3</code> kernels captures local pigment borders while GAP replaces a multi-million-parameter Flatten layer, keeping scratch training compact. Exact hand count using <code>(F&middot;F&middot;C<sub>in</sub> + 1)&times;filters</code>: Conv1 <code>(9&times;3+1)&times;32 = 896</code>; Conv2 <code>(9&times;32+1)&times;64 = 18,496</code>; Conv3 <code>(9&times;64+1)&times;128 = 73,856</code>; Conv4 <code>(9&times;128+1)&times;128 = 147,584</code>; Dense128 <code>(128+1)&times;128 = 16,512</code>; Output <code>(128+1)&times;7 = 903</code>; Total = <strong>258,247</strong>.</p>
@@ -496,9 +554,9 @@
 <h2>IV. Experiments: Tuning &amp; Ablation Studies</h2>
 
 <h3>A. Experimental Setup &amp; Reproducibility</h3>
-<p>All 34 experiments are tracked automatically in <code>experiments/experiment_log.csv</code> with per-run JSON metadata (exact git commit, resolved YAML config, seed, library versions, runtime, and restored-epoch metrics) and PNG learning curves. Training used free Google Colab Tesla T4 GPUs (Python 3.13.18, TensorFlow 2.21.0, Keras 3.12.0, NumPy 2.1.3; early Model A tuning used Colab's Keras 3.15.1 / NumPy 2.4.6, logged per run) plus local CPU/RTX 3050 Ti verification. All tuning and selection used the <strong>validation split exclusively</strong> (1,502 images); early stopping restored the lowest-validation-loss checkpoint for every run.</p>
+<p>All 39 runs (36 neural networks and the 3 baselines) are tracked automatically in <code>experiments/experiment_log.csv</code> with per-run JSON metadata (exact git commit, resolved YAML config, seed, library versions, runtime, and restored-epoch metrics) and PNG learning curves. Training used free Google Colab Tesla T4 GPUs (Python 3.13.18, TensorFlow 2.21.0, Keras 3.12.0, NumPy 2.1.3; early Model A tuning used Colab's Keras 3.15.1 / NumPy 2.4.6, logged per run) plus local CPU/RTX 3050 Ti verification. All tuning and selection used the <strong>validation split exclusively</strong> (1,502 images); early stopping restored the lowest-validation-loss checkpoint for every run.</p>
 
-<h3>B. Model A One-Factor-at-a-Time Studies</h3>
+<h3>B. One-Factor-at-a-Time Studies (Model A) &amp; Architecture Factor (Model B)</h3>
 <p>Starting from the fixed reference (Model A, Adam, LR 0.001, batch size 32, seed 42, class weights &amp; augmentation on), we varied one factor at a time across learning rate, batch size, and optimizer (7 runs, 3.47 T4 hours; Table V, Fig. 2).</p>
 
 <div class="table-wrap">
@@ -532,6 +590,8 @@
 </figure>
 
 <p>Model A proved fragile from scratch: LR 0.01 diverged (training loss stuck at 1.95 &approx; ln 7, uniform predictions), batch 16 failed to settle because rare-class weights up to 12.4&times; created extreme mini-batch gradient variance, and plain SGD at 0.001 barely moved (0.2% train loss drop in 30 epochs, 56.4 min). Adam clearly won the optimizer study (0.262 vs 0.143), while LR 0.0001 (0.263) and batch 64 (0.269) tied or edged out the reference within seed noise. Crucially, noisy validation loss caused early stopping to restore epoch 7 (F1 0.262) even though validation macro-F1 rose steadily to 0.320 by epoch 12—indicating severe underfitting (training F1 &le; 0.30) and showing that scratch CNNs underperform even our 128-unit MLP baseline (0.391).</p>
+
+<p><strong>Architecture Factor (Model B Head Width).</strong> Holding everything else at Model B's cached reference (seed 42, Tesla T4), we varied the width of the Dense hidden layer: 64 units (131,591 trainable parameters) reached 0.524 validation macro-F1, 128 units (263,175) 0.584, and 256 units (526,343) 0.546, so the 128-unit head was kept for Models B and C. The 128-vs-256 gap is within run-to-run variation (the same 128-unit setup scored 0.557 on a local RTX 3050 Ti), while 64 units was lowest in both comparisons; the 64-unit run was still improving when early stopping restored its epoch-8 weights (0.567 at its last epoch). The 64- and 256-unit runs used Colab's newer TensorFlow 2.22.0 / Keras 3.15.1, recorded per run.</p>
 
 <h3>C. Model C 4-Phase Controlled Sweep &amp; 3-Seed Finalist Selection</h3>
 <p>Because Model C is our winning architecture family, we repeated controlled one-factor-at-a-time tuning directly on Model C (initialized from Model B's cached reference checkpoint, seed 42, Tesla T4) across four sequential phases: (1) fine-tuning LR, (2) class-weight power, (3) Dropout, and (4) batch size (Table VI, Fig. 3). Each phase carried forward the previous validation winner.</p>
@@ -751,7 +811,7 @@
   </table>
 </div>
 
-<p><strong>Automated Unit Testing &amp; CI:</strong> Twelve <code>pytest</code> suites (63+ automated checks covering lesion-split disjointness, cache parity, hand parameter counts, frozen BatchNorm stats, <code>tf.function</code> single-trace inference, and TFLite guards) run automatically on every push and pull request via <code>.github/workflows/tests.yml</code> on Ubuntu / Python 3.13.</p>
+<p><strong>Automated Unit Testing &amp; CI:</strong> 107 automated <code>pytest</code> tests in twelve files (covering lesion-split disjointness, cache parity, hand parameter counts, frozen BatchNorm stats, <code>tf.function</code> single-trace inference, and TFLite guards) run automatically on every push and pull request via <code>.github/workflows/tests.yml</code> on Ubuntu / Python 3.13.</p>
 
 <!-- ==================== 8. LIMITATIONS & ETHICS ==================== -->
 <h2>VII. Limitations, Ethics &amp; Future Work</h2>
@@ -761,13 +821,13 @@
   <p>This system is an <strong>academic course project for AIE231</strong> and is <strong>not a certified medical device</strong>. Its outputs must never be used to diagnose, treat, or replace evaluation by a licensed dermatologist.</p>
 </div>
 
-<p><strong>Key Limitations &amp; Ethical Risks.</strong> (1) <em>Domain &amp; Demographic Shift:</em> HAM10000 originates from clinical dermatoscopes in two predominantly lighter-skin populations (Austria and Australia); performance on consumer smartphone photos, different optics, or darker Fitzpatrick skin tones (V–VI) is unvalidated and poses a serious equity risk if deployed clinically. (2) <em>Uncalibrated Probabilities:</em> Softmax scores are not clinically calibrated probabilities, and our 0.30 demo referral cutoff is an engineering illustration rather than a clinically validated operating point. (3) <em>Scope Constraints:</em> The Model B head-width architecture sweep (64/128/256 units; configs prepared in <code>configs/</code>) remains pending GPU execution, and early stopping still tracks <code>val_loss</code> rather than <code>val_macro_f1</code>.</p>
+<p><strong>Key Limitations &amp; Ethical Risks.</strong> (1) <em>Domain &amp; Demographic Shift:</em> HAM10000 originates from clinical dermatoscopes in two predominantly lighter-skin populations (Austria and Australia); performance on consumer smartphone photos, different optics, or darker Fitzpatrick skin tones (V–VI) is unvalidated and poses a serious equity risk if deployed clinically. (2) <em>Uncalibrated Probabilities:</em> Softmax scores are not clinically calibrated probabilities, and our 0.30 demo referral cutoff is an engineering illustration rather than a clinically validated operating point. (3) <em>Early-Stopping Criterion:</em> Early stopping monitors <code>val_loss</code>, as the project specification requires; on a few runs it stopped slightly before the validation macro-F1 peak (Section IV-E).</p>
 
 <p><strong>Future Work.</strong> High-impact next steps include: (a) switching early stopping to monitor <code>val_macro_f1</code> with patience 8; (b) post-hoc temperature scaling for calibrated probabilities; (c) multimodal fusion combining image embeddings with patient <code>age</code>, <code>sex</code>, and anatomical <code>localization</code> to disambiguate facial <code>akiec</code>/<code>bcc</code>/<code>bkl</code>; and (d) external generalization testing on ISIC 2019/2020 and diverse skin-tone cohorts (e.g. Fitzpatrick17k).</p>
 
 <div class="callout info">
   <div class="callout-title">AI Coding Assistance Disclosure (Spec &sect;8 Compliance)</div>
-  <p>In accordance with AIE231 project rules, AI coding assistants were used strictly as a productivity aid for boilerplate code scaffolding, unit-test drafting, plotting/report-formatting helpers, and prose editing. All problem formulation, lesion-split auditing, hand parameter derivations, hyperparameter sweeps, 34 logged experiments, error-analysis inspections, and architectural decisions were designed, executed, verified against repository artifacts, and fully understood by the team members for individual defense.</p>
+  <p>In accordance with AIE231 project rules, AI coding assistants were used strictly as a productivity aid for boilerplate code scaffolding, unit-test drafting, plotting/report-formatting helpers, and prose editing. All problem formulation, lesion-split auditing, hand parameter derivations, hyperparameter sweeps, 39 logged runs, error-analysis inspections, and architectural decisions were designed, executed, verified against repository artifacts, and fully understood by the team members for individual defense.</p>
 </div>
 
 <!-- ==================== 9. TEAM CONTRIBUTIONS ==================== -->
@@ -784,7 +844,7 @@
       <tr><td><strong>Ammar</strong></td><td>Tech Lead + Baseline &amp; Analysis Engineer (Merged Roles 1 &amp; 3)</td><td><code>configs/</code>, <code>src/config.py</code>, <code>src/baselines.py</code>, <code>src/models.py</code> (baselines + Model A), <code>notebooks/01_eda.ipynb</code>, <code>tests/test_baselines.py</code>, PR reviews</td><td>Full EDA &amp; findings&rarr;decisions; Majority, LogReg (0.319) &amp; MLP (0.391) baselines; Model A hand counts (258,247); repo integration &amp; final results synthesis.</td></tr>
       <tr><td><strong>Ghada</strong></td><td>Data Engineer (Role 2)</td><td><code>src/data.py</code>, <code>data/download.py</code>, <code>data/README.md</code>, <code>src/train.py</code> (in-graph aug), <code>tests/test_data.py</code>, <code>report/data_engineering_results.md</code></td><td>Lesion-grouped 70/15/15 split &amp; SHA-256 leakage audit; cached <code>uint8</code> pipeline (3.1&times; T4 speedup); 9 logged Model A timing, class-weight &amp; augmentation ablations.</td></tr>
       <tr><td><strong>Marwan</strong></td><td>Model Architect (Role 4)</td><td><code>src/models.py</code> (Models B &amp; C), <code>src/gradient_step.py</code>, <code>configs/resnet50_*.yaml</code>, <code>tests/test_resnet50*.py</code>, <code>report/model_architect_handoff.md</code></td><td>Models B &amp; C hand parameter counts (23.85M / 263k / 4.72M); manual <code>tf.GradientTape</code> step (0.6610&rarr;0.6428); 16 logged ResNet-50 runs: B ablation, 9-trial C sweep &amp; 3-seed finalist check.</td></tr>
-      <tr><td><strong>Amr</strong></td><td>Experimentation Engineer (Role 5)</td><td><code>src/experiments.py</code>, <code>src/curves.py</code>, <code>src/tracking.py</code>, <code>notebooks/05_tuning_studies.ipynb</code>, <code>tests/test_experiments.py</code>, <code>report/tuning_results.md</code></td><td>Automated experiment tracker &amp; learning-curve plotting; 7 logged Model A LR/batch/optimizer studies (3.47h T4); CPU bottleneck profiling &amp; early-stopping diagnosis.</td></tr>
+      <tr><td><strong>Amr</strong></td><td>Experimentation Engineer (Role 5)</td><td><code>src/experiments.py</code>, <code>src/curves.py</code>, <code>src/tracking.py</code>, <code>notebooks/05_tuning_studies.ipynb</code>, <code>tests/test_experiments.py</code>, <code>report/tuning_results.md</code></td><td>Automated experiment tracker &amp; learning-curve plotting; 7 logged Model A LR/batch/optimizer studies (3.47h T4); Model B head-width architecture study (2 T4 runs); baselines added to the experiment log; CPU bottleneck profiling &amp; early-stopping diagnosis.</td></tr>
       <tr><td><strong>Youssef</strong></td><td>Evaluation &amp; Deployment Engineer (Role 6)</td><td><code>src/evaluate.py</code>, <code>src/run_evaluation.py</code>, <code>src/predict.py</code>, <code>src/compress.py</code>, <code>app/app.py</code>, <code>.github/workflows/tests.yml</code>, <code>report/draft_section6/7_*.md</code></td><td>Unified validation/test evaluation &amp; ROC/CM plots; 20-error analysis; Model B class-weight ablation (2 runs); <em>t</em>=0.20 melanoma threshold; 12&times; <code>tf.function</code> latency speedup; Gradio demo; 4&times; TFLite int8 compression &amp; CI.</td></tr>
     </tbody>
   </table>
