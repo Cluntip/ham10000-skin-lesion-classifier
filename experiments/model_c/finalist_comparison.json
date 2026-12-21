@@ -1,0 +1,46 @@
+{
+  "selection_metric": "mean validation macro-F1 over seeds 42, 43, 44",
+  "validation_candidate": "batch_64",
+  "comparison": {
+    "batch_16": {
+      "val_macro_f1": {
+        "mean": 0.606036,
+        "sample_std": 0.015986
+      },
+      "val_accuracy": {
+        "mean": 0.763205,
+        "sample_std": 0.014034
+      },
+      "val_mel_recall": {
+        "mean": 0.578842,
+        "sample_std": 0.036587
+      }
+    },
+    "batch_64": {
+      "val_macro_f1": {
+        "mean": 0.609585,
+        "sample_std": 0.003786
+      },
+      "val_accuracy": {
+        "mean": 0.765202,
+        "sample_std": 0.004907
+      },
+      "val_mel_recall": {
+        "mean": 0.616766,
+        "sample_std": 0.037395
+      }
+    }
+  },
+  "batch_64_seed_44": {
+    "run_id": "20261221-124718_resnet50_finetune_batch_64_s44",
+    "best_epoch": "1",
+    "val_loss": "0.641303",
+    "val_macro_f1": "0.608669",
+    "val_accuracy": "0.759654",
+    "val_mel_recall": "0.574850",
+    "source": "The saved Colab result table and original training output. Metrics are rounded to six decimals.",
+    "expected_original_archive": "resnet50_finetune_batch_64_seed44_20261221T124142Z.zip",
+    "checkpoint_archive_available": false
+  },
+  "test_evaluated": false
+}
