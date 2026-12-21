@@ -345,7 +345,7 @@
       <span style="color:var(--teal);">Transfer Learning</span>, Controlled Ablations &amp; Clinical Triage
     </h1>
     <p style="font-size:14pt; color:#B7BFCE; max-width:9.5in; line-height:1.45;">
-      A leak-free, reproducible TensorFlow/Keras pipeline comparing classical baselines, a custom scratch CNN, frozen ResNet-50, and 3-seed fine-tuned ResNet-50 across 34 tracked experiments.
+      A leak-free, reproducible TensorFlow/Keras pipeline comparing classical baselines, a custom scratch CNN, frozen ResNet-50, and 3-seed fine-tuned ResNet-50 across 39 tracked runs.
     </p>
   </div>
 
@@ -581,7 +581,7 @@
             <tr><td>Augmentation <strong>Off</strong></td><td class="num">3</td><td class="num">50.1%</td><td class="num">0.180</td><td class="num">ep-5: 0.205</td></tr>
           </tbody>
         </table>
-        <p style="font-size:9pt; color:#545E70; margin-top:8px;">*Noisy val_loss restored epoch 2 vs epoch 5 peak (0.2075); 63/63 unit tests pass covering cache parity &amp; split disjointness.</p>
+        <p style="font-size:9pt; color:#545E70; margin-top:8px;">*Noisy val_loss restored epoch 2 vs epoch 5 peak (0.2075); 107/107 unit tests pass covering cache parity &amp; split disjointness.</p>
       </div>
     </div>
   </div>
@@ -759,7 +759,7 @@
     <div class="kicker">06 &bull; Systematic Tuning &amp; Bottleneck Diagnostics</div>
     <span class="speaker-pill"><span class="speaker-dot teal"></span>Amr &bull; 5:15–6:15</span>
   </div>
-  <h1 class="title">Model A One-Factor Studies: LR, Batch Size &amp; Optimizer</h1>
+  <h1 class="title">One-Factor Studies: LR, Batch Size, Optimizer &amp; Head Width</h1>
   <div class="body">
     <div class="grid-2-wide-right">
       <div style="display:flex; flex-direction:column; gap:12px;">
@@ -782,11 +782,12 @@
         </div>
 
         <div class="card coral-border" style="padding:12px 16px;">
-          <div class="card-label coral">3 Critical Diagnostic Findings</div>
+          <div class="card-label coral">4 Critical Diagnostic Findings</div>
           <ul class="clean" style="font-size:9.6pt; gap:6px;">
             <li class="coral"><strong>Early-Stopping Mismatch:</strong> Noisy <code>val_loss</code> restored epoch 7 (0.262) while <code>val_macro_f1</code> rose to <strong>0.320</strong> by epoch 12.</li>
             <li><strong>CPU Bottleneck Identified:</strong> ~113 s/ep regardless of batch size &rarr; triggered Ghada's 3.1&times; cached pipeline fix!</li>
             <li><strong>Optimizer Winner:</strong> Adam decisively beat SGD at LR 1e-3; carried forward to Model C.</li>
+            <li><strong>Architecture Factor (Model B Head Width):</strong> 64 / <strong>128</strong> / 256 units &rarr; 0.524 / <strong>0.584</strong> / 0.546 Val F1; 128 kept for Models B &amp; C.</li>
           </ul>
         </div>
       </div>
@@ -804,7 +805,7 @@
     </div>
   </div>
   <div class="slide-foot">
-    <span>34 total runs tracked automatically in experiments/experiment_log.csv</span>
+    <span>39 runs (36 neural + 3 baselines) tracked automatically in experiments/experiment_log.csv</span>
     <span>Slide 7 / 12</span>
   </div>
 </section>
@@ -1019,7 +1020,7 @@
 
       <div class="card amber-border">
         <div class="card-label amber">Bonus: Automated CI &amp; Tests</div>
-        <div style="font-size:16pt; font-weight:700; color:#FAF8F3; margin:4px 0;">12 Suites / 63+ Tests</div>
+        <div style="font-size:16pt; font-weight:700; color:#FAF8F3; margin:4px 0;">12 Files / 107 Tests</div>
         <p style="font-size:9.3pt; color:#B7BFCE; line-height:1.38;">
           GitHub Actions (<code>tests.yml</code>) runs <code>pytest</code> on every push &amp; PR: split leakage, param counts, BN freeze &amp; export parity.
         </p>
