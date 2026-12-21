@@ -76,6 +76,38 @@ def test_predict_probs_reinserts_unseen_classes():
     assert (full[:, 1] == 0).all()
 
 
+def test_count_sklearn_params_matches_dense_formula():
+    from src.baselines import count_sklearn_params
+
+    rng = np.random.default_rng(0)
+    X, y = rng.normal(size=(40, 12)), np.array([i % 3 for i in range(40)])
+    _, logreg = train_sklearn_baseline(X, y, "logreg", seed=0)
+    _, mlp = train_sklearn_baseline(X, y, "mlp", seed=0)
+    assert count_sklearn_params(logreg) == (12 + 1) * 3
+    assert count_sklearn_params(mlp) == (12 + 1) * 128 + (128 + 1) * 3
+
+
+def test_log_baseline_run_records_the_baseline_settings(tmp_path):
+    from src.baselines import log_baseline_run
+    from src.config import load_config
+
+    config = load_config("configs/base.yaml", [f"paths.experiments_dir={tmp_path}"])
+    y_true = np.array([5, 5, 4, 0, 1, 2, 3, 6])
+    y_prob = np.eye(7)[[5, 5, 5, 0, 1, 2, 3, 6]]
+    summary = {"model": "logreg_baseline", "accuracy": 0.875, "macro_f1": 0.8, "params": 86023, "image_size": [64, 64]}
+    record = log_baseline_run(config, "logreg", y_true, y_prob, summary, 12.5, config_file="configs/base.yaml")
+
+    assert record["model"] == "logreg_baseline"
+    assert record["study"] == "baselines"
+    assert record["params"]["total"] == 86023
+    assert record["config"]["train"]["optimizer"] == "lbfgs"  # not the CNN's adam
+    assert record["config"]["data"]["image_size"] == [64, 64]
+    assert record["summary"]["val_recall_mel"] == 0.0 and record["summary"]["val_recall_nv"] == 1.0
+    assert config["model"]["name"] == "custom_cnn"  # the caller's config is not changed
+    table = pd.read_csv(tmp_path / "experiment_log.csv")
+    assert table.loc[0, "optimizer"] == "lbfgs" and table.loc[0, "params_total"] == 86023
+
+
 class _IdentityScaler:
     """Test-only scaler that leaves features untouched."""
 
