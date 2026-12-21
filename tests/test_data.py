@@ -117,6 +117,16 @@ def test_class_weights_use_only_training_labels(tmp_path):
     }
     assert compute_class_weights(config) == pytest.approx(expected)
 
+    config["data"]["class_weight_power"] = 0.5
+    tempered = compute_class_weights(config)
+    weight_sum = sum(tempered[i] * counts[dx] for i, dx in enumerate(config["data"]["classes"]))
+    assert weight_sum == pytest.approx(len(train))
+    assert max(tempered.values()) / min(tempered.values()) == pytest.approx(
+        (max(expected.values()) / min(expected.values())) ** 0.5
+    )
+    config["data"]["class_weight_power"] = 0.0
+    assert all(weight == pytest.approx(1.0) for weight in compute_class_weights(config).values())
+
 
 @pytest.fixture
 def image_config(tmp_path):

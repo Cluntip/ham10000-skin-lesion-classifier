@@ -9,9 +9,12 @@ Owners: Tech Lead (baselines and Model A), Model Architect (Models B and C).
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Callable
 
 import keras
+
+from src.config import resolve_path
 
 
 def _input_shape(config: dict) -> tuple[int, int, int]:
@@ -157,15 +160,30 @@ def build_resnet50_frozen(config: dict, *, weights: str | None = "imagenet") -> 
 
 
 def build_resnet50_finetune(config: dict) -> keras.Model:
-    """Model C: ResNet-50 with its last block unfrozen (small learning rate).
+    """Load Model B's checkpoint and unfreeze the last residual block.
 
-    Args:
-        config: The project configuration.
-
-    Returns:
-        An uncompiled Keras model with a 7-way softmax output.
+    The classifier remains trainable. Batch normalization and all earlier
+    backbone layers stay frozen. The shared trainer compiles the model after
+    these trainability settings have been applied.
     """
-    raise NotImplementedError
+    checkpoint = config["model"].get("frozen_weights")
+    if not checkpoint:
+        raise ValueError("Set model.frozen_weights to a trained Model B checkpoint.")
+    weights_path = resolve_path(checkpoint)
+    if not weights_path.is_file():
+        raise FileNotFoundError(f"Model B checkpoint not found at {weights_path}.")
+
+    model = build_resnet50_frozen(config, weights=None)
+    model.load_weights(weights_path)
+
+    backbone = model.get_layer("resnet50")
+    backbone.trainable = True
+    for layer in backbone.layers:
+        layer.trainable = layer.name.startswith("conv5_block3_") and isinstance(
+            layer, keras.layers.Conv2D
+        )
+
+    return model
 
 
 MODEL_BUILDERS: dict[str, Callable[[dict], keras.Model]] = {
@@ -193,3 +211,14 @@ def build_model(config: dict) -> keras.Model:
     if name not in MODEL_BUILDERS:
         raise ValueError(f"Unknown model {name!r}; choose from {sorted(MODEL_BUILDERS)}.")
     return MODEL_BUILDERS[name](config)
+
+
+def load_model_from_weights(config: dict, weights_path: str | Path) -> keras.Model:
+    """Restore a complete checkpoint for inference and evaluation."""
+    path = resolve_path(weights_path)
+    if config["model"]["name"] in {"resnet50_finetune", "resnet50_frozen"}:
+        model = build_resnet50_frozen(config, weights=None)
+    else:
+        model = build_model(config)
+    model.load_weights(path)
+    return model

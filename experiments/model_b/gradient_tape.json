@@ -1,0 +1,83 @@
+{
+  "reference_run_id": "20261218-124315_resnet50_frozen_cached_reference_s42",
+  "code_commit": "0ab013f",
+  "split_manifest_sha256": "a746730b2daa9cb696e62e583f45736248283c5d4572bef3a526d91b612511d2",
+  "checkpoint_sha256": "b38dd1d5393c7c1dd3c035425f24599249d8221041ed75ef310be06fe0ad14a0",
+  "tensorflow": "2.21.0",
+  "keras": "3.12.0",
+  "device": "CPU",
+  "split": "train",
+  "batch_shape": [
+    14,
+    224,
+    224,
+    3
+  ],
+  "samples": [
+    {
+      "image_id": "ISIC_0026769",
+      "dx": "bkl"
+    },
+    {
+      "image_id": "ISIC_0029176",
+      "dx": "bkl"
+    },
+    {
+      "image_id": "ISIC_0024698",
+      "dx": "nv"
+    },
+    {
+      "image_id": "ISIC_0028880",
+      "dx": "df"
+    },
+    {
+      "image_id": "ISIC_0030021",
+      "dx": "df"
+    },
+    {
+      "image_id": "ISIC_0024693",
+      "dx": "nv"
+    },
+    {
+      "image_id": "ISIC_0025964",
+      "dx": "mel"
+    },
+    {
+      "image_id": "ISIC_0027190",
+      "dx": "mel"
+    },
+    {
+      "image_id": "ISIC_0029486",
+      "dx": "vasc"
+    },
+    {
+      "image_id": "ISIC_0032076",
+      "dx": "vasc"
+    },
+    {
+      "image_id": "ISIC_0028155",
+      "dx": "bcc"
+    },
+    {
+      "image_id": "ISIC_0034093",
+      "dx": "bcc"
+    },
+    {
+      "image_id": "ISIC_0029417",
+      "dx": "akiec"
+    },
+    {
+      "image_id": "ISIC_0029915",
+      "dx": "akiec"
+    }
+  ],
+  "optimizer": "SGD",
+  "learning_rate": 0.001,
+  "dropout": 0.0,
+  "loss": "categorical cross-entropy",
+  "loss_before": 0.6610040664672852,
+  "loss_after": 0.642820417881012,
+  "optimizer_steps": 1,
+  "backbone_unchanged": true,
+  "classifier_updated": true
+}

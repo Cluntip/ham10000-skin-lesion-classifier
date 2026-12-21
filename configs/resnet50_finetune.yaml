@@ -1,0 +1,14 @@
+extends: resnet50_frozen.yaml
+
+experiment:
+  name: resnet50_finetune
+
+model:
+  name: resnet50_finetune
+  frozen_weights: null
+
+data:
+  class_weight_power: 1.0
+
+train:
+  learning_rate: 0.00001

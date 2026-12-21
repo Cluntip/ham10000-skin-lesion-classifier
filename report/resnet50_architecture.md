@@ -143,34 +143,87 @@ paths for each run. Log each run ID, date, author, resolved config, seed,
 runtime, parameter counts, and metrics in the shared experiment log. Keep the
 held-out test split for the final evaluation.
 
+## Model B validation with the cached input pipeline
+
+Both Colab T4 runs used commit 4fc2ae2, seed 42, the same lesion split,
+and the same 128-unit classifier. The ablation set
+data.class_weights=false. The metrics below describe the checkpoint
+restored at the lowest validation loss.
+
+| Class weights | Run record | Best epoch | Training time | Validation accuracy | Validation macro-F1 | Melanoma recall | Validation loss |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| On | [Cached reference](../experiments/runs/20261218-124315_resnet50_frozen_cached_reference_s42.json) | 14 | 13 min 5 s | 70.71% | 0.5844 | 67.66% (113/167) | 0.7226 |
+| Off | [Class-weight ablation](../experiments/runs/20261218-130453_resnet50_frozen_class_weights_off_s42.json) | 4 | 6 min 31 s | 77.50% | 0.5268 | 38.32% (64/167) | 0.6121 |
+
+Removing class weights increased recall for the majority class (nv) from
+74.45% to 94.04% and reduced recall for each of the other six classes.
+The project's primary metric, validation macro-F1, selects the class-weighted
+reference checkpoint for Model C initialization. Use model_b.weights.h5
+from the resnet50_frozen_cached_reference_seed42_20261218T122945Z.zip
+run bundle. Selection used the validation split.
+
 ## Manual GradientTape demonstration
 
-Take one training batch and record its categorical cross-entropy. Run a forward
-pass inside `tf.GradientTape`, compute gradients for the trainable weights, and
-apply them with the optimizer. Measure the loss again on the same batch. Use
-inference mode for both measurements so Dropout does not change the comparison.
-Use a separate model instance with the Dropout-off config so the forward
-passes are deterministic with respect to Dropout.
+A single batch of 14 HAM10000 training images contained two images per class
+from distinct lesions. We loaded the cached reference checkpoint into a
+separate Model B instance with Dropout disabled and used one SGD update at a
+learning rate of 0.001. Both measurements used the same batch in inference
+mode and unweighted categorical cross-entropy.
+
+| Measurement | Loss |
+| --- | ---: |
+| Before the SGD update | 0.661004 |
+| After the SGD update | 0.642820 |
+| Decrease | 0.018184 |
+
+The forward pass inside tf.GradientTape produced probabilities and a loss.
+The tape differentiated that loss with respect to the trainable classifier
+weights, then SGD applied the gradients. The classifier weights changed and
+the frozen ResNet-50 weights remained bit-identical. The measurement ran
+locally on CPU using TensorFlow 2.21.0 and Keras 3.12.0.
+The [measurement record](../experiments/model_b/gradient_tape.json) lists the
+image IDs, split fingerprint, checkpoint fingerprint and optimizer settings.
+
+### Reproduce the measurement
+
+After downloading HAM10000, extract model_b.weights.h5 from the cached
+reference ZIP into experiments/checkpoints/. Run the code below from the
+repository root with the pinned dependencies.
 
 ```python
+import json
+from pathlib import Path
+
+import keras
+import tensorflow as tf
+
 from src.config import load_config, set_seed
-from src.data import make_datasets
+from src.data import load_image, load_metadata
 from src.gradient_step import gradient_tape_step
-from src.models import build_model
-from src.train import build_optimizer
+from src.models import build_resnet50_frozen
 
-config = load_config("configs/resnet50_frozen_no_dropout.yaml")
+record = json.loads(Path("experiments/model_b/gradient_tape.json").read_text())
+config = load_config("configs/resnet50_frozen.yaml", ["model.dropout=0"])
 set_seed(config["experiment"]["seed"])
-images, labels = next(iter(make_datasets(config)["train"]))
-model = build_model(config)
-before, after = gradient_tape_step(
-    model, build_optimizer(config["train"]), images, labels
-)
-print(f"Categorical cross-entropy before: {float(before):.6f}, after: {float(after):.6f}")
-```
 
-Include the measured loss values and explain the gradients and optimizer
-update in the report.
+metadata = load_metadata(config).set_index("image_id")
+classes = config["data"]["classes"]
+images = tf.stack([
+    load_image(metadata.loc[sample["image_id"], "image_path"].as_posix(), config)
+    for sample in record["samples"]
+])
+labels = tf.one_hot(
+    [classes.index(sample["dx"]) for sample in record["samples"]],
+    len(classes),
+)
+
+model = build_resnet50_frozen(config, weights=None)
+model.load_weights("experiments/checkpoints/model_b.weights.h5")
+optimizer = keras.optimizers.SGD(learning_rate=record["learning_rate"])
+before, after = gradient_tape_step(model, optimizer, images, labels)
+print(f"Loss before the update {float(before):.6f}")
+print(f"Loss after the update {float(after):.6f}")
+```
 
 ## Checks before reporting results
 

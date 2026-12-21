@@ -1,0 +1,204 @@
+{
+  "run_id": "20261218-210906_resnet50_finetune_batch_64_s42",
+  "date": "2026-12-18T21:09:06",
+  "author": "Marwan280",
+  "study": "",
+  "studies": [],
+  "factor": "train.batch_size",
+  "factor_value": 64,
+  "model": "resnet50_finetune",
+  "seed": 42,
+  "config_file": "configs/resnet50_finetune.yaml",
+  "setup_hash": "be57d0c7c0",
+  "git_commit": "0b7dbf6",
+  "environment": {
+    "python": "3.13.18",
+    "tensorflow": "2.21.0",
+    "keras": "3.12.0",
+    "numpy": "2.1.3",
+    "pandas": "2.2.3",
+    "scikit-learn": "1.6.1",
+    "gpu": "Tesla T4"
+  },
+  "train_time_s": 406.4,
+  "params": {
+    "total": 23850887,
+    "trainable": 4722695,
+    "non_trainable": 19128192
+  },
+  "summary": {
+    "epochs_trained": 9,
+    "best_epoch": 4,
+    "train_accuracy": 0.8075881004333496,
+    "train_loss": 0.5476545691490173,
+    "train_macro_f1": 0.7278732061386108,
+    "val_accuracy": 0.7669773697853088,
+    "val_loss": 0.6289807558059692,
+    "val_macro_f1": 0.6137444376945496,
+    "train_epoch_seconds": 40.826416060000156,
+    "generalization_gap": 0.0813261866569519,
+    "val_precision_akiec": 0.5128205128205128,
+    "val_precision_bcc": 0.6470588235294118,
+    "val_precision_bkl": 0.5574712643678161,
+    "val_precision_df": 0.4444444444444444,
+    "val_precision_mel": 0.43548387096774194,
+    "val_precision_nv": 0.920515574650913,
+    "val_precision_vasc": 0.75,
+    "val_recall_akiec": 0.40816326530612246,
+    "val_recall_bcc": 0.5714285714285714,
+    "val_recall_bkl": 0.5878787878787879,
+    "val_recall_df": 0.47058823529411764,
+    "val_recall_mel": 0.6467065868263473,
+    "val_recall_nv": 0.8518886679920478,
+    "val_recall_vasc": 0.8571428571428571,
+    "val_f1_akiec": 0.45454545454545453,
+    "val_f1_bcc": 0.6068965517241379,
+    "val_f1_bkl": 0.5722713864306784,
+    "val_f1_df": 0.45714285714285713,
+    "val_f1_mel": 0.5204819277108433,
+    "val_f1_nv": 0.8848735157459989,
+    "val_f1_vasc": 0.8,
+    "val_support_akiec": 49.0,
+    "val_support_bcc": 77.0,
+    "val_support_bkl": 165.0,
+    "val_support_df": 17.0,
+    "val_support_mel": 167.0,
+    "val_support_nv": 1006.0,
+    "val_support_vasc": 21.0
+  },
+  "fit_diagnosis": "good fit",
+  "notes": "Initialized from 20261218-124315_resnet50_frozen_cached_reference_s42.",
+  "history": {
+    "accuracy": [
+      0.7696477174758911,
+      0.7849094271659851,
+      0.8037369847297668,
+      0.8075881004333496,
+      0.8128654956817627,
+      0.8170018792152405,
+      0.8252745866775513,
+      0.8378262519836426,
+      0.8519469499588013
+    ],
+    "loss": [
+      0.619023859500885,
+      0.5954068303108215,
+      0.5614540576934814,
+      0.5476545691490173,
+      0.5193872451782227,
+      0.5034174919128418,
+      0.5001169443130493,
+      0.45848169922828674,
+      0.43358880281448364
+    ],
+    "macro_f1": [
+      0.6680732369422913,
+      0.6930544972419739,
+      0.7185376882553101,
+      0.7278732061386108,
+      0.7301980257034302,
+      0.7417250871658325,
+      0.7528973817825317,
+      0.7679819464683533,
+      0.7913799285888672
+    ],
+    "val_accuracy": [
+      0.73235684633255,
+      0.7310252785682678,
+      0.752996027469635,
+      0.7669773697853088,
+      0.752996027469635,
+      0.7516644597053528,
+      0.7663115859031677,
+      0.7569906711578369,
+      0.7563248872756958
+    ],
+    "val_loss": [
+      0.6861218214035034,
+      0.6889683604240417,
+      0.6585721969604492,
+      0.6289807558059692,
+      0.6496713161468506,
+      0.6534711718559265,
+      0.6379556059837341,
+      0.6503791213035583,
+      0.6881508827209473
+    ],
+    "val_macro_f1": [
+      0.6059809327125549,
+      0.5996246337890625,
+      0.6062160730361938,
+      0.6137444376945496,
+      0.6047447919845581,
+      0.6097500920295715,
+      0.6153179407119751,
+      0.5804039239883423,
+      0.6027156114578247
+    ],
+    "epoch_seconds": [
+      83.79389112200079,
+      36.65760591000071,
+      37.192527033999795,
+      40.826416060000156,
+      40.595202365999285,
+      38.81386569599999,
+      40.5279268409995,
+      40.7233233930001,
+      40.65028973900007
+    ]
+  },
+  "config": {
+    "experiment": {
+      "name": "resnet50_finetune_batch_64",
+      "seed": 42
+    },
+    "data": {
+      "raw_dir": "/content/ham10000-model-c/data/raw",
+      "processed_dir": "data/processed",
+      "metadata_file": "HAM10000_metadata.csv",
+      "image_size": [
+        224,
+        224
+      ],
+      "classes": [
+        "akiec",
+        "bcc",
+        "bkl",
+        "df",
+        "mel",
+        "nv",
+        "vasc"
+      ],
+      "split": {
+        "seed": 42,
+        "train": 0.7,
+        "val": 0.15,
+        "test": 0.15,
+        "group_by": "lesion_id",
+        "stratify_by": "dx"
+      },
+      "class_weights": true,
+      "augmentation": true,
+      "input_pipeline": "cached",
+      "class_weight_power": 0.5
+    },
+    "model": {
+      "name": "resnet50_finetune",
+      "dropout": 0.3,
+      "head_units": 128,
+      "frozen_weights": "experiments/checkpoints/model_b_cached_reference.weights.h5"
+    },
+    "train": {
+      "optimizer": "adam",
+      "learning_rate": 1e-05,
+      "momentum": 0.9,
+      "batch_size": 64,
+      "epochs": 30,
+      "early_stopping_patience": 5
+    },
+    "paths": {
+      "experiments_dir": "experiments",
+      "models_dir": "models"
+    }
+  }
+}

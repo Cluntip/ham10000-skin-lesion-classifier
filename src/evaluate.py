@@ -1061,9 +1061,8 @@ def load_model_for_evaluation(config: dict, model_path: str | None = None, weigh
     """Load the model to evaluate, from a full ``.keras`` file or from weights.
 
     ``src.train --save-weights`` saves only the weights, so for those the
-    architecture is rebuilt with ``models.build_model(config)`` (the config
-    must be the one the model was trained with) and the weights are loaded
-    into it.
+    architecture is rebuilt from the training config and restored from the
+    complete weights file.
 
     Args:
         config: The project configuration.
@@ -1082,8 +1081,7 @@ def load_model_for_evaluation(config: dict, model_path: str | None = None, weigh
         from src import models
 
         path = resolve_path(weights_path)
-        model = models.build_model(config)
-        model.load_weights(path)
+        model = models.load_model_from_weights(config, path)
         return model, path.name.removesuffix(".weights.h5")
     path = resolve_path(model_path) if model_path else resolve_path(config["paths"]["models_dir"]) / "final_model.keras"
     return keras.models.load_model(path, compile=False), path.stem

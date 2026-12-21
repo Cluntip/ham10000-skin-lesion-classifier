@@ -1,0 +1,60 @@
+{
+  "selection_metric": "mean validation macro-F1 over seeds 42, 43 and 44",
+  "validation_candidate": "batch_64",
+  "comparison": {
+    "batch_16": {
+      "val_macro_f1": {
+        "mean": 0.606036,
+        "sample_std": 0.015986
+      },
+      "val_accuracy": {
+        "mean": 0.763205,
+        "sample_std": 0.014034
+      },
+      "val_mel_recall": {
+        "mean": 0.578842,
+        "sample_std": 0.036587
+      }
+    },
+    "batch_64": {
+      "val_macro_f1": {
+        "mean": 0.609585,
+        "sample_std": 0.003786
+      },
+      "val_accuracy": {
+        "mean": 0.765202,
+        "sample_std": 0.004908
+      },
+      "val_mel_recall": {
+        "mean": 0.616766,
+        "sample_std": 0.037395
+      }
+    }
+  },
+  "seed44_evidence": "Original verified ZIP and run record",
+  "split_manifest_sha256": "a746730b2daa9cb696e62e583f45736248283c5d4572bef3a526d91b612511d2",
+  "weights": {
+    "42": {
+      "run_id": "20261218-210906_resnet50_finetune_batch_64_s42",
+      "weights": "model_c_seed42.weights.h5",
+      "weights_sha256": "62490d589497492c305f469cdd76f9735dee4c4633078475ced2ecb6da4edfd5",
+      "bundle": "run-bundles/model-c/resnet50_finetune_batch_64_seed42_20261218T210200Z.zip",
+      "bundle_sha256": "767567c870af534008b2f5b0e2376fade168900e357236f1df4d0b698a8c0f15"
+    },
+    "43": {
+      "run_id": "20261221-124129_resnet50_finetune_batch_64_s43",
+      "weights": "model_c_seed43.weights.h5",
+      "weights_sha256": "fca5145ee416a1f65dced8709b3c88f8d671661f6d37a4cb61fc39546f96f988",
+      "bundle": "run-bundles/model-c/resnet50_finetune_batch_64_seed43_20261221T123052Z.zip",
+      "bundle_sha256": "a847f8b4fbaf18b9f65cea60b47eb10f7cb9b42515d4f1c7e98e53ddc902c5a2"
+    },
+    "44": {
+      "run_id": "20261221-124718_resnet50_finetune_batch_64_s44",
+      "weights": "model_c_seed44.weights.h5",
+      "weights_sha256": "a27c500ef0557b0d744d43721a420400945b6136d9c7562deb804b47d1b71804",
+      "bundle": "run-bundles/model-c/resnet50_finetune_batch_64_seed44_20261221T124142Z.zip",
+      "bundle_sha256": "a319921122bf0006fabe47f151c6b05a5da4b7d0bd85a43a18467b31d8c605f9"
+    }
+  },
+  "test_evaluated": false
+}
