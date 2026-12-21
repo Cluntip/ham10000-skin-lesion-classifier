@@ -130,6 +130,30 @@ was recovered from the original run. No retraining was needed.
   rehearsal with src.run_evaluation. The single held-out test follows final
   approval. No held-out metrics are included in this handoff.
 
+### Run the validation rehearsal
+
+Place the three Batch 64 weights from the artifact handoff under
+experiments/checkpoints/. Verify each checksum against the
+[selection record](../experiments/model_c/finalist_comparison.json).
+Use the project's pinned dependencies and original HAM10000 data.
+
+```bash
+python -m src.run_evaluation threshold \
+  --config configs/resnet50_finetune_batch_64.yaml \
+  --weights experiments/checkpoints/model_c_seed42.weights.h5
+
+python -m src.run_evaluation test \
+  --config configs/resnet50_finetune_batch_64.yaml \
+  --weights 42=experiments/checkpoints/model_c_seed42.weights.h5 \
+            43=experiments/checkpoints/model_c_seed43.weights.h5 \
+            44=experiments/checkpoints/model_c_seed44.weights.h5 \
+  --rehearse
+```
+
+After approval, replace the rehearsal flag with the team's final-test
+confirmation and pass the threshold chosen on validation. The C weights
+are complete and can be used directly for evaluation and export.
+
 See the [experiment index](../experiments/README.md) and
 [team evaluation checklist](evaluation_and_deployment_plan.md) for ownership
 and commands. The handoff folder includes a combined validation CSV, ZIP
