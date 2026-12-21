@@ -44,6 +44,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, f1_score, precision_recall_fscore_support
 from sklearn.neural_network import MLPClassifier
 from sklearn.preprocessing import StandardScaler
+from threadpoolctl import threadpool_limits
 
 from src.config import load_config, resolve_path
 
@@ -53,6 +54,11 @@ from src.config import load_config, resolve_path
 BASELINE_IMAGE_SIZE: tuple[int, int] = (64, 64)
 
 BASELINE_MODELS: tuple[str, ...] = ("majority", "logreg", "mlp")
+
+#: Number of BLAS threads for the sklearn baselines. The results depend on it
+#: (floating-point sums are split differently), so it is fixed: 2 matches the
+#: free Colab CPU of the reported run, and gives the same numbers on any machine.
+BASELINE_BLAS_THREADS = 2
 
 #: Training settings of each baseline, as recorded in the experiment table
 #: (they mirror :func:`train_sklearn_baseline` and sklearn's defaults).
@@ -219,8 +225,9 @@ def run_baseline(
     else:
         X_train, y_train = load_feature_matrix(splits["train"], class_ids, image_size)
         X_eval, _ = load_feature_matrix(target, class_ids, image_size)
-        scaler, clf = train_sklearn_baseline(X_train, y_train, model, seed)
-        y_prob = predict_probs(scaler, clf, X_eval, len(classes))
+        with threadpool_limits(limits=BASELINE_BLAS_THREADS):  # same numbers on every machine
+            scaler, clf = train_sklearn_baseline(X_train, y_train, model, seed)
+            y_prob = predict_probs(scaler, clf, X_eval, len(classes))
         n_params = count_sklearn_params(clf)
 
     y_pred = y_prob.argmax(axis=1)
