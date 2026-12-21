@@ -8,7 +8,7 @@ a custom CNN trained from scratch, compared with ResNet-50 / VGG16 transfer lear
 
 ---
 
-## 1. Problem statement *(draft, to be finalised by the Tech Lead)*
+## 1. Problem statement
 
 **User.** A dermatologist or general practitioner who takes a dermatoscopic photo of a pigmented skin lesion during a check-up and wants a second opinion to decide which lesions to prioritise for biopsy or specialist referral.
 
@@ -106,7 +106,7 @@ On Google Colab, select a GPU runtime, then:
 
 The versions in `requirements.txt` match the Colab runtime `2026.10` (Python 3.13, TensorFlow 2.21.0, NumPy 2.1.3). If Colab updates, check with `!pip list` before changing the pins.
 
-## 6. Usage *(commands become runnable as the modules are implemented)*
+## 6. Usage
 
 ```bash
 python data/download.py                                    # download HAM10000 into data/raw/
@@ -137,17 +137,27 @@ pytest                                                     # unit tests
 !python -m src.run_evaluation val      # then, for the demo: !python app/app.py --model-dir models/candidate --share
 ```
 
-## 7. Results *(filled in Week 13; test-set numbers for the final model and the baselines)*
+## 7. Results *(validation split complete; test-set numbers pending the one-time final run)*
+
+### Validation split (1,502 images, model selection)
+
+| Model | Macro-F1 | Melanoma recall | Accuracy | Params (trainable) | Notes |
+|---|---:|---:|---:|---:|---|
+| Majority class (trivial baseline) | 0.115 | 0.000 | 0.670 | 0 | Always predicts `nv` |
+| Logistic regression (learned baseline) | 0.319 | 0.246 | 0.637 | 86,023 (64 px) | sklearn on 64×64 RGB |
+| MLP (128 units, learned baseline) | 0.391 | 0.180 | 0.706 | 1,573,895 (64 px) | sklearn on 64×64 RGB |
+| Model A: custom CNN | 0.262 | 0.820 | 0.463 | 258,247 | Underfits; over-predicts `mel` |
+| Model B: ResNet-50, frozen base | 0.584 | 0.677 | 0.707 | 23,850,887 (263,175) | Cached reference (seed 42) |
+| Model C: ResNet-50, fine-tuned (`batch_64`) | **0.610 ± 0.004** | **0.617 ± 0.037** | **0.765 ± 0.005** | 23,850,887 (4,722,695) | Selected finalist (seeds 42/43/44, `class_weight_power=0.5`) |
+
+### Held-out test split (1,502 images — run once after final lock)
 
 | Model | Macro-F1 | Melanoma recall | Accuracy | Params | Notes |
 |---|---:|---:|---:|---:|---|
 | Majority class (trivial baseline) | | | | 0 | |
 | Logistic regression (learned baseline) | | | | | |
-| Model A: custom CNN | | | | | |
-| Model B: ResNet-50, frozen base | | | | | |
-| Model C: ResNet-50, fine-tuned | | | | | |
-
-Final model: mean ± std over 3 seeds.
+| Final model: Model C (`batch_64`, argmax) | | | | 23,850,887 | mean ± std over 3 seeds |
+| Final model: Model C (`batch_64`, mel threshold) | | | | 23,850,887 | mean ± std over 3 seeds |
 
 ## 8. Team workflow
 
