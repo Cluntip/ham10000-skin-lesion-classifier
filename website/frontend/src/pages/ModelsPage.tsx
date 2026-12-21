@@ -5,6 +5,7 @@ import { useGSAP } from '@gsap/react'
 import { ArrowRight, Lock, Unlock, Zap } from 'lucide-react'
 import {
   FINALIST_SEEDS,
+  HEAD_WIDTH_STUDY,
   MODEL_ARCHITECTURES,
   MODEL_C_SWEEP,
 } from '../data/projectData'
@@ -166,55 +167,114 @@ export function ModelsPage() {
           </div>
         </section>
 
-        {/* Model C Sweep + 3-Seed Decision */}
+        {/* Model C Sweep + Architecture Factor + 3-Seed Decision */}
         <section className="mt-14 grid grid-cols-1 gap-7 lg:grid-cols-12">
-          <div className="rounded-[28px] bg-[#FDFCFA] p-6 shadow-[0_14px_38px_-22px_rgba(23,22,20,0.16)] sm:p-8 lg:col-span-8">
-            <h2 className="font-display text-[22px] font-bold text-[#171614]">
-              Model C Controlled Validation Sweep
-            </h2>
-            <p className="mt-1.5 text-[14px] text-[#5E5A52]">
-              One factor changed per phase on seed 42: learning rate, class-weight power, dropout, batch size.
-            </p>
-            <div className="mt-5 overflow-x-auto">
-              <table className="w-full min-w-[580px] border-collapse text-left text-[13px]">
-                <thead>
-                  <tr className="text-[#8A8479]">
-                    <th className="py-2.5 font-medium">Trial</th>
-                    <th className="py-2.5 font-medium">Phase</th>
-                    <th className="py-2.5 text-right font-medium">Macro-F1</th>
-                    <th className="py-2.5 text-right font-medium">Mel Recall</th>
-                    <th className="py-2.5 text-right font-medium">Accuracy</th>
-                    <th className="py-2.5 text-right font-medium">Time</th>
-                  </tr>
-                </thead>
-                <tbody className="tabular-nums">
-                  {MODEL_C_SWEEP.map((r) => (
-                    <tr
-                      key={r.trial}
-                      className={
-                        r.winner
-                          ? 'rounded-xl bg-[#E85D3F]/[0.1] font-semibold'
-                          : 'odd:bg-[#F6F3EE]/60'
-                      }
-                    >
-                      <td className="rounded-l-xl px-2.5 py-2.5 text-[#171614]">{r.trial}</td>
-                      <td className="py-2.5 text-[#5E5A52]">{r.phase}</td>
-                      <td className="py-2.5 text-right font-bold text-[#171614]">
-                        {r.macroF1.toFixed(4)}
-                      </td>
-                      <td className="py-2.5 text-right font-medium text-[#E85D3F]">
-                        {(r.melRecall * 100).toFixed(1)}%
-                      </td>
-                      <td className="py-2.5 text-right text-[#171614]">
-                        {(r.accuracy * 100).toFixed(1)}%
-                      </td>
-                      <td className="rounded-r-xl px-2.5 py-2.5 text-right text-[#5E5A52]">
-                        {r.minutes.toFixed(1)}m
-                      </td>
+          <div className="flex flex-col gap-7 lg:col-span-8">
+            <div className="rounded-[28px] bg-[#FDFCFA] p-6 shadow-[0_14px_38px_-22px_rgba(23,22,20,0.16)] sm:p-8">
+              <h2 className="font-display text-[22px] font-bold text-[#171614]">
+                Model C Controlled Validation Sweep
+              </h2>
+              <p className="mt-1.5 text-[14px] text-[#5E5A52]">
+                One factor changed per phase on seed 42: learning rate, class-weight power, dropout, batch size.
+              </p>
+              <div className="mt-5 overflow-x-auto">
+                <table className="w-full min-w-[580px] border-collapse text-left text-[13px]">
+                  <thead>
+                    <tr className="text-[#8A8479]">
+                      <th className="py-2.5 font-medium">Trial</th>
+                      <th className="py-2.5 font-medium">Phase</th>
+                      <th className="py-2.5 text-right font-medium">Macro-F1</th>
+                      <th className="py-2.5 text-right font-medium">Mel Recall</th>
+                      <th className="py-2.5 text-right font-medium">Accuracy</th>
+                      <th className="py-2.5 text-right font-medium">Time</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="tabular-nums">
+                    {MODEL_C_SWEEP.map((r) => (
+                      <tr
+                        key={r.trial}
+                        className={
+                          r.winner
+                            ? 'rounded-xl bg-[#E85D3F]/[0.1] font-semibold'
+                            : 'odd:bg-[#F6F3EE]/60'
+                        }
+                      >
+                        <td className="rounded-l-xl px-2.5 py-2.5 text-[#171614]">{r.trial}</td>
+                        <td className="py-2.5 text-[#5E5A52]">{r.phase}</td>
+                        <td className="py-2.5 text-right font-bold text-[#171614]">
+                          {r.macroF1.toFixed(4)}
+                        </td>
+                        <td className="py-2.5 text-right font-medium text-[#E85D3F]">
+                          {(r.melRecall * 100).toFixed(1)}%
+                        </td>
+                        <td className="py-2.5 text-right text-[#171614]">
+                          {(r.accuracy * 100).toFixed(1)}%
+                        </td>
+                        <td className="rounded-r-xl px-2.5 py-2.5 text-right text-[#5E5A52]">
+                          {r.minutes.toFixed(1)}m
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div className="rounded-[28px] bg-[#FDFCFA] p-6 shadow-[0_14px_38px_-22px_rgba(23,22,20,0.16)] sm:p-8">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="font-display text-[22px] font-bold text-[#171614]">
+                  Architecture-Factor Study: Classifier Head Width
+                </h2>
+                <span className="text-[12px] font-semibold text-[#0E9F8B]">
+                  Model B · Cached T4 · Seed 42
+                </span>
+              </div>
+              <p className="mt-1.5 text-[14px] text-[#5E5A52]">
+                Varying <code className="rounded bg-[#F3EFE8] px-1.5 py-0.5 text-[12px]">model.head_units</code> (64 / 128 / 256) traces a clean bias–variance curve: 64 underfits, 256 overfits by epoch 8, and <strong>128</strong> wins decisively on Macro-F1 and Val Loss.
+              </p>
+              <div className="mt-5 overflow-x-auto">
+                <table className="w-full min-w-[580px] border-collapse text-left text-[13px]">
+                  <thead>
+                    <tr className="text-[#8A8479]">
+                      <th className="py-2.5 font-medium">Head Width</th>
+                      <th className="py-2.5 text-right font-medium">Trainable</th>
+                      <th className="py-2.5 text-right font-medium">Macro-F1</th>
+                      <th className="py-2.5 text-right font-medium">Accuracy</th>
+                      <th className="py-2.5 text-right font-medium">Mel Recall</th>
+                      <th className="py-2.5 text-right font-medium">Val Loss</th>
+                      <th className="py-2.5 text-right font-medium">Fit</th>
+                    </tr>
+                  </thead>
+                  <tbody className="tabular-nums">
+                    {HEAD_WIDTH_STUDY.map((h) => (
+                      <tr
+                        key={h.label}
+                        className={
+                          h.winner
+                            ? 'rounded-xl bg-[#0E9F8B]/[0.12] font-semibold'
+                            : 'odd:bg-[#F6F3EE]/60'
+                        }
+                      >
+                        <td className="rounded-l-xl px-2.5 py-2.5 text-[#171614]">{h.label}</td>
+                        <td className="py-2.5 text-right text-[#5E5A52]">{h.trainableParams}</td>
+                        <td className="py-2.5 text-right font-bold text-[#171614]">
+                          {h.macroF1.toFixed(4)}
+                        </td>
+                        <td className="py-2.5 text-right text-[#171614]">
+                          {(h.accuracy * 100).toFixed(2)}%
+                        </td>
+                        <td className="py-2.5 text-right font-medium text-[#E85D3F]">
+                          {(h.melRecall * 100).toFixed(2)}%
+                        </td>
+                        <td className="py-2.5 text-right text-[#5E5A52]">{h.valLoss.toFixed(4)}</td>
+                        <td className="rounded-r-xl px-2.5 py-2.5 text-right text-[#5E5A52]">
+                          {h.diagnosis}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
 

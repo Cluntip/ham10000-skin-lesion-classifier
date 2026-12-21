@@ -75,7 +75,7 @@ log_run(config, metrics={"val_macro_f1": 0.41, "val_accuracy": 0.70},
 
 ## Tuning studies
 
-Defined in `configs/studies.yaml`; see `report/experimentation_plan.md` for the plan. On Colab, `notebooks/05_tuning_studies.ipynb` runs all three studies and downloads the results.
+Defined in `configs/studies.yaml`; see `docs/experimentation_plan.md` for the plan. On Colab, `notebooks/05_tuning_studies.ipynb` runs all three studies and downloads the results.
 
 A setup that was already trained with the same seed is **reused instead of retrained**: the reference configuration belongs to all three studies but is trained once, and an interrupted study continues where it stopped.
 
@@ -104,7 +104,7 @@ python -m src.experiments import --history experiments/model_b/reference/history
 The [shared experiment table](experiment_log.csv) indexes the tracked Model C
 runs. Each run JSON stores the resolved settings, history and per-class
 validation metrics. Its matching PNG shows the loss and macro-F1 curves.
-The [Model Architect handoff](../report/model_architect_handoff.md) explains the
+The [Model Architect handoff](../docs/model_architect_handoff.md) explains the
 selection and links the plotted comparisons.
 
 The local handoff archive has one row per B and C ZIP in validation_summary.csv.

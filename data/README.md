@@ -157,5 +157,5 @@ python -m src.train --config configs/base.yaml --validation-report --factor data
 The tracker saves full settings, seed, epoch timings, and training curves.
 `--validation-report` adds per-class precision, recall, F1, and support for
 the restored best validation-loss epoch. See the
-[data engineering results](../report/data_engineering_results.md) for the
+[data engineering results](../docs/data_engineering_results.md) for the
 local runs and exact settings.

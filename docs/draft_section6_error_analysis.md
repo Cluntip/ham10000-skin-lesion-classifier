@@ -23,8 +23,8 @@
 ## 6.2 All models on the validation split
 
 **Table 6.1. Validation results of all models** (1,502 images). Macro-F1 is the selection metric.
-- Baselines, A and B: notebook 04, run on 17 Dec 2026 at commit `f9d0726` on a Colab T4. Models A and B were re-trained there with their owners' configs and seed 42. Raw numbers: `report/results/validation_m3.json`.
-- C: `python -m src.run_evaluation val`, run on 18 Dec 2026 on an RTX 3050 Ti laptop GPU (WSL2 Ubuntu, TF 2.21). Branch `youssef/eval-models-m3` at `5bf1434` with PR #7 (`feature/resnet50-transfer-learning`, `c8fbdcf`) merged locally. Model C was trained there with Marwan's config from the same Model B checkpoint as above. Raw numbers: `report/results/validation_m3c.json`.
+- Baselines, A and B: notebook 04, run on 17 Dec 2026 at commit `f9d0726` on a Colab T4. Models A and B were re-trained there with their owners' configs and seed 42. Raw numbers: `docs/results/validation_m3.json`.
+- C: `python -m src.run_evaluation val`, run on 18 Dec 2026 on an RTX 3050 Ti laptop GPU (WSL2 Ubuntu, TF 2.21). Branch `youssef/eval-models-m3` at `5bf1434` with PR #7 (`feature/resnet50-transfer-learning`, `c8fbdcf`) merged locally. Model C was trained there with Marwan's config from the same Model B checkpoint as above. Raw numbers: `docs/results/validation_m3c.json`.
 - Re-evaluating the same Model B checkpoint on the laptop GPU gives macro-F1 0.565 instead of 0.564. Two of 1,502 predictions differ (borderline images that flip between `df` and another class from GPU rounding). All other metrics are equal, and Model A is equal to four decimals.
 
 | Model | Macro-F1 | Mel recall | Malignant recall | Accuracy | Balanced acc. | Macro AUC |
@@ -48,7 +48,7 @@
 | B: ResNet-50, frozen | 0.31 | 0.62 | 0.61 | 0.88 | 0.69 | 0.71 | 0.90 |
 | C: ResNet-50, fine-tuned | 0.41 | 0.56 | 0.70 | 0.65 | 0.62 | 0.73 | 0.90 |
 
-Figures (in `report/figures/`):
+Figures (in `docs/figures/`):
 - *Figure 6.1:* headline metrics of every model (`val_metrics_comparison.png`).
 - *Figure 6.2:* confusion matrices normalised by the true class (`val_confusion_matrices.png`).
 - *Figure 6.3:* melanoma-vs-rest ROC of every model (`val_roc_mel.png`).
@@ -135,7 +135,7 @@ Model C's 20 most confident validation mistakes (confidence 0.92–0.99) shift t
   - So the model's main error is a **false melanoma alarm on a benign mole**, not a missed melanoma.
   - The likely cause is the class weights used in training: `nv` 0.21 against `mel` 1.29. A `mel` mistake costs the model about 6× more than an `nv` mistake, so it leans towards `mel`. Model A shows the same effect even more strongly (348 moles called melanoma).
 - **Fix for this confusion, tested: train without class weights** (19 Dec, `configs/resnet50_frozen_no_class_weights.yaml`).
-  - Model B trained twice with the same code, seed (42) and GPU (laptop RTX 3050 Ti), only `data.class_weights` changed. Both runs are in `experiments/experiment_log.csv` (author Youssef); metrics in `report/results/class_weights/`.
+  - Model B trained twice with the same code, seed (42) and GPU (laptop RTX 3050 Ti), only `data.class_weights` changed. Both runs are in `experiments/experiment_log.csv` (author Youssef); metrics in `docs/results/class_weights/`.
 
     | Model B, validation | With class weights | Without class weights |
     |---|---:|---:|
@@ -154,7 +154,7 @@ Model C's 20 most confident validation mistakes (confidence 0.92–0.99) shift t
   - **Decision: keep the class weights.** The false alarms on moles are the price of finding melanomas, and the melanoma threshold below is the controlled way to move along that trade-off. A middle ground (for example the square root of the balanced weights) was not tested.
   - The two runs are single-seed. The run with weights scores 0.555 here, against 0.564 for the earlier Model B runs. The code (PR #9 changed the input pipeline) and the GPU both changed, so the cause was not isolated; that is why both arms were re-run with the same code and GPU instead of comparing with the old checkpoint. Without weights, early stopping restored epoch 4 of 9.
 
-*Figure 6.8: confusion matrices of Model B with and without class weights, validation (`report/figures/val_class_weights_on_confusion_matrix.png`, `val_class_weights_off_confusion_matrix.png`).*
+*Figure 6.8: confusion matrices of Model B with and without class weights, validation (`docs/figures/val_class_weights_on_confusion_matrix.png`, `val_class_weights_off_confusion_matrix.png`).*
 
 - **Tested fix, for the opposite and more costly error (missed melanomas): a lower decision threshold for melanoma.**
   - **Rule.** Missing a melanoma costs far more than an extra biopsy. So instead of predicting the most probable class, the model predicts `mel` as soon as P(mel) ≥ *t*. Otherwise it keeps its most probable class.
@@ -178,7 +178,7 @@ Model C's 20 most confident validation mistakes (confidence 0.92–0.99) shift t
     - `bkl` recall falls from 0.61 to 0.43, and `nv` recall from 0.71 to 0.61.
     - It therefore makes the most common confusion (`nv` → `mel`) *worse*. This is a deliberate trade, not an accident.
   - **Verdict.** For a screening tool that refers lesions to a dermatologist, 6 extra referrals per melanoma caught is defensible. A tool that must also limit dermatologist workload would choose a higher *t*. The test split applies the same *t* once (Table 6.2).
-  - **Same rule on Model C, the best validation model** (`report/results/validation_m3c.json`).
+  - **Same rule on Model C, the best validation model** (`docs/results/validation_m3c.json`).
     - Limit: 0.574 − 0.02 = 0.554. *t* = 0.20 passes (macro-F1 0.560), *t* = 0.15 fails (0.542). So again **t = 0.20**.
 
     | Model C | Argmax | Threshold *t* = 0.2 |
@@ -197,4 +197,4 @@ Model C's 20 most confident validation mistakes (confidence 0.92–0.99) shift t
   - a cost-sensitive loss that encodes the clinical costs directly;
   - early stopping on validation macro-F1 instead of loss (see Model A, §6.2).
 
-*Figure 6.7: melanoma recall, precision and macro-F1 against the threshold, validation split (`report/figures/val_mel_threshold_sweep.png` for Model B, `report/figures/val_resnet50_finetune_mel_threshold_sweep.png` for Model C).*
+*Figure 6.7: melanoma recall, precision and macro-F1 against the threshold, validation split (`docs/figures/val_mel_threshold_sweep.png` for Model B, `docs/figures/val_resnet50_finetune_mel_threshold_sweep.png` for Model C).*

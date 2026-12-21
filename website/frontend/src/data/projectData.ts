@@ -344,6 +344,48 @@ export const FINALIST_SEEDS = [
   { candidate: 'batch_16', s42: 0.6170, s43: 0.6134, s44: 0.5877, mean: 0.6060, std: 0.0160, melMean: 0.5788, accMean: 0.7632, selected: false },
 ]
 
+export const HEAD_WIDTH_STUDY = [
+  {
+    headUnits: 64,
+    label: 'head_64',
+    trainableParams: '131,591',
+    bestEpoch: '8 / 13',
+    minutes: 9.7,
+    macroF1: 0.5238,
+    accuracy: 0.6698,
+    melRecall: 0.5868,
+    valLoss: 0.8127,
+    diagnosis: 'Underfitting',
+    winner: false,
+  },
+  {
+    headUnits: 128,
+    label: 'head_128 (Ref)',
+    trainableParams: '263,175',
+    bestEpoch: '14 / 19',
+    minutes: 13.1,
+    macroF1: 0.5844,
+    accuracy: 0.7071,
+    melRecall: 0.6766,
+    valLoss: 0.7226,
+    diagnosis: 'Good fit · Winner',
+    winner: true,
+  },
+  {
+    headUnits: 256,
+    label: 'head_256',
+    trainableParams: '526,343',
+    bestEpoch: '8 / 13',
+    minutes: 9.6,
+    macroF1: 0.5461,
+    accuracy: 0.6598,
+    melRecall: 0.7186,
+    valLoss: 0.8054,
+    diagnosis: 'Overfitting',
+    winner: false,
+  },
+]
+
 export const COMPRESSION_FALLBACK = [
   { mode: 'Keras (.keras)', size_mb: 96.06, macro_f1: 0.5743, accuracy: 0.6957, same_prediction: 1.0, cpu_ms: 92.7 },
   { mode: 'TFLite float32', size_mb: 95.04, macro_f1: 0.5746, accuracy: 0.6964, same_prediction: 0.9993, cpu_ms: 86.6 },
@@ -377,8 +419,8 @@ export const TEAM_MEMBERS = [
     name: 'Amr',
     handle: 'Cluntip',
     role: 'Experimentation Engineer',
-    owns: 'Experiment tracking framework, automated learning-curve & fit diagnosis, one-factor-at-a-time study runner & 7 Colab T4 tuning studies.',
-    highlight: 'Pinpointed the CPU input-pipeline bottleneck and early-stopping loss vs F1 gap.',
+    owns: 'Experiment tracking framework, automated learning-curve & fit diagnosis, one-factor-at-a-time study runner, 7 Model A tuning studies & 2 Model B head-width architecture runs.',
+    highlight: 'Pinpointed the CPU input bottleneck and proved head_128 beats 64 (underfit) & 256 (overfit).',
   },
   {
     name: 'Youssef',
