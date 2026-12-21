@@ -2,13 +2,15 @@
 
 Work package 5, Experimentation Engineer (Amr). Draft of the hyperparameter-tuning part of report section 5. The protocol (reference configuration, one-factor-at-a-time rule, selection rule, fit labels) is in [`experimentation_plan.md`](experimentation_plan.md).
 
+> **Updated 21 Dec.** The final model is Model C (fine-tuned ResNet-50). Its tuning, run by the Model Architect, is summarised in 5.9. The run-time problem of 5.6 is solved by the cached input pipeline. Sections 5.1–5.5 are unchanged: they describe the Model A studies of 16 Dec.
+
 ## Setup
 
 - **Reference configuration** `configs/base.yaml`: Model A (custom CNN, 258,247 parameters), Adam, learning rate 0.001, batch size 32, at most 30 epochs, early stopping on validation loss with patience 5 (best weights restored), class weights and augmentation on, seed 42.
 - **Studies:** each one changes a single key of the reference: learning rate, batch size or optimizer, with three values each. The reference run is shared by the three studies, so **7 runs** were trained.
 - **Where:** `notebooks/05_tuning_studies.ipynb` on a free Google Colab Tesla T4, on 16 Dec 2026, code at commit `2748949`. Python 3.13.18, TensorFlow 2.21.0, Keras 3.15.1, NumPy 2.4.6; every run records its versions in `experiments/runs/<run_id>.json`. Total GPU time was 3.47 hours.
 - **Metric:** validation macro-F1 (the project's primary metric), measured at the **best epoch**, i.e. the lowest validation loss, whose weights early stopping restores. The test set was not used.
-- **Comparison:** the validation baselines are majority class 0.115, logistic regression 0.319, MLP 0.391 and Model B (frozen ResNet-50) 0.564.
+- **Comparison:** the validation baselines are majority class 0.115, logistic regression 0.319, MLP 0.391 and Model B (frozen ResNet-50) 0.564 (0.584 when retrained with the cached pipeline on 18 Dec).
 
 ## 5.1 All runs
 
@@ -74,6 +76,7 @@ The fit label is the automatic first label from `src/curves.py`; 5.5 discusses t
 - **This matches the local profile.** Measured on 2 CPU cores, one batch takes 138 ms with the current pipeline, 72 ms without augmentation, and 70 ms when the decoded images are cached and augmented in parallel.
 - **A full 30-epoch run takes about 56 minutes, about twice the limit.** Runs that early-stop by epoch 12 fit (about 23 minutes). The SGD runs and any run trained longer (for example with more patience, 5.7) do not.
 - **Fix (Data Engineer):** cache the decoded images and move flip and rotation onto the GPU as model layers. The local numbers suggest this roughly halves the epoch time.
+- **Outcome (cached pipeline, merged 18 Dec).** Model B's reference run took **13.1 minutes instead of 40.8**, with the same 19 epochs and best epoch 14 (validation macro-F1 0.584). Every Model C run took 4.9–10.6 minutes. Every model in the final comparison now meets the 30-minute limit. The Model A studies above ran before the fix.
 
 ## 5.7 Selected values and recommendations
 
@@ -83,17 +86,42 @@ The fit label is the automatic first label from `src/curves.py`; 5.5 discusses t
 | Batch size | **64** (0.269) | 32 (0.262) | 0.007 |
 | Optimizer | **Adam** (0.262) | SGD + momentum (0.143) | 0.119 |
 
-1. **Stop on the metric we select by.** Early stopping should monitor validation macro-F1 (mode `max`), or validation loss with more patience (8–10). Today it reacts to a noisy validation loss and stops runs that are still improving; the reference run lost 0.058 macro-F1 this way. This is a team decision, because it changes `src/train.py` for every model. After the change, re-run the reference to measure the effect; it needs the faster pipeline (5.6) to stay within 30 minutes.
-2. **The learning-rate and batch-size margins are within noise.** Only the optimizer result is clear-cut. If Model A's tuned configuration matters for the report, check the top two values with seeds 43 and 44 before calling a winner.
-3. **The combination (Adam, 0.0001, batch 64) has not been trained together.** That is the limit of one-factor-at-a-time tuning. Run it once before the 3-seed final run.
-4. **Model A (0.26) is below the MLP baseline (0.391) and far below Model B (0.564).** If the final model is Model B or C, the plan repeats the learning-rate study on it, because fine-tuning a pretrained network needs a smaller learning rate than training from scratch. Model B's reference run took about 41 minutes (the whole training command), so it also needs the pipeline fix to meet the 30-minute limit.
-5. **The architecture factor** required by spec 3.5 (for example the number of filters) is not covered here. The spec's role table gives architecture studies to the Model Architect; the team still has to confirm who runs it.
+1. **Stop on the metric we select by.** Early stopping should monitor validation macro-F1 (mode `max`), or validation loss with more patience (8–10). It reacts to a noisy validation loss and stops runs that are still improving; the reference run lost 0.058 macro-F1 this way. *Status 21 Dec:* `src/train.py` still monitors validation loss. The final model shows the same pattern: the seed-44 runs of both Model C finalists restored epoch 1 and stopped at epoch 6. Whichever rule the team keeps, the report must state it, and that every run is compared at its lowest-validation-loss epoch.
+2. **The learning-rate and batch-size margins are within noise.** Only the optimizer result is clear-cut. Because the final model is Model C, Model A's close values are reported as ties and not tested further.
+3. **The combination (Adam, 0.0001, batch 64) has not been trained together.** That is the limit of one-factor-at-a-time tuning. It is not needed for the final model.
+4. **Model A (0.26) is below the MLP baseline (0.391) and far below Model B (0.584) and Model C (0.610).** As planned, the learning-rate study was repeated on the final model, together with batch size, class weighting and dropout (5.9).
+5. **The architecture factor** required by spec 3.5 (for example the number of filters or units) is not covered here. *Status 21 Dec:* no run yet. `configs/resnet50_frozen_head_64.yaml` exists, so the head width of Model B (64 / 128 / 256 units, 128 being the cached reference run) is the cheapest option: about 13 minutes per run.
 
 ## 5.8 Limitations
 
 - **One seed per value.** Differences under about 0.01 macro-F1 should not be read as real.
-- **Versions differ from the pins.** Colab's current runtime has newer Keras (3.15.1) and NumPy (2.4.6) than `requirements.txt` pins (3.12.0, 2.1.3). The versions are recorded in every run record; the pins should be updated to the runtime the final runs use.
+- **Versions.** The seven Model A tuning runs used Colab's preinstalled Keras 3.15.1 and NumPy 2.4.6. All later runs, including every Model B and C run, used the pinned versions (Keras 3.12.0, NumPy 2.1.3, TensorFlow 2.21.0). So `requirements.txt` matches the final model and stays as it is. Every run record lists its versions.
 - **Corrected commit tags.** Six of the seven records first said `2748949+dirty`. The only uncommitted change on the Colab runtime was the runner's own `experiment_log.csv`, so the tag was corrected to `2748949`, with a note in each record. Since then the dirty check ignores `experiments/`.
+
+## 5.9 Tuning on the final model (Model C)
+
+The Model Architect tuned Model C on validation macro-F1, seed 42, on a Colab T4. Details, curves and checkpoints are in [`model_architect_handoff.md`](model_architect_handoff.md); every run is in the experiment table. The sweep has four phases. Within a phase only one factor changes; the next phase starts from the previous phase's winner.
+
+| Phase | Values → validation macro-F1 | Kept |
+|---|---|---|
+| Learning rate (Adam) | 0.000003 → 0.576 · **0.00001 → 0.590** · 0.00003 → 0.566 | 0.00001 |
+| Class-weight power | 0 (uniform) → 0.605 · 0.5 → 0.611 · **1 (full) → 0.590** | 0.5 |
+| Dropout | 0.15 → 0.610 · **0.30 → 0.611** · 0.45 → 0.598 | 0.30 |
+| Batch size | 16 → 0.617 · **32 → 0.611** · 64 → 0.614 | 16 and 64 to the seed check |
+
+Bold = the phase's starting configuration.
+
+| Finalist | Seeds | Validation macro-F1 (mean ± SD) | Melanoma recall (mean) |
+|---|---|---|---|
+| **Batch 64 (selected)** | 42, 43, 44 | **0.610 ± 0.004** | 0.617 |
+| Batch 16 | 42, 43, 44 | 0.606 ± 0.016 | 0.579 |
+
+What this adds to the Model A studies:
+
+- **Learning rate.** Both models lose on either side of the middle value, but the best rate differs by a factor of 100: 0.001 to train Model A from scratch, 0.00001 to fine-tune Model C. That is why the study had to be repeated on the final model.
+- **Batch size and seeds.** On seed 42, batch 16 beat batch 64. Over three seeds the order flips, and batch 16's seed spread (0.588–0.617) is larger than any batch-size effect. This is the single-seed caveat of 5.8, measured.
+- **Class weights.** Tempering the weights (power 0.5) beat both no weights and full inverse-frequency weights. On Model A, the full class weights were the likely cause of the unstable batch-16 run (5.3).
+- **Optimizer.** Model C uses Adam. This was not re-tested; it follows from the Model A study (5.4).
 
 ## Reproduce
 

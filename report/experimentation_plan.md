@@ -55,7 +55,7 @@ Bold = reference value. 3 configs per study × 1 seed, with the reference shared
 
 **Expected interaction.** All optimizers use the reference learning rate (0.001), because only one factor changes at a time. Plain SGD usually needs a larger learning rate than Adam, so it may look slow here. That is a finding to explain in the report, not a reason to change the protocol.
 
-**Which model is tuned.** The studies run on the reference model in `base.yaml` (Model A). If the final model is Model B or C, the learning-rate study is repeated on it (`--set model.name=resnet50_finetune`), because fine-tuning a pretrained network needs a much smaller learning rate than training from scratch.
+**Which model is tuned.** The studies run on the reference model in `base.yaml` (Model A). If the final model is Model B or C, the learning-rate study is repeated on it (`--set model.name=resnet50_finetune`), because fine-tuning a pretrained network needs a much smaller learning rate than training from scratch. The final model is Model C, and its learning rate, batch size, class weighting and dropout were tuned by the Model Architect ([`tuning_results.md`](tuning_results.md) 5.9).
 
 **Compute budget.** The spec limits one run to 30 minutes on a free Colab GPU, so the three studies (7 runs) take at most about 3.5 GPU-hours. They can be split across sessions: finished runs are reused, so running a study again after a disconnect only trains what is missing (keep `experiments/` on Google Drive, `USE_DRIVE = True` in `notebooks/05_tuning_studies.ipynb`).
 
@@ -109,5 +109,6 @@ The summary reports the mean ± sample standard deviation (`ddof=1`) of every va
 | 2 (Week 10) | `src/tracking.py`, `src/curves.py`, `src/experiments.py` with the one-factor check, study configs, logging in `src/train.py`, unit tests | ✅ done |
 | 3 (Weeks 11–12) | Reuse one reference run across studies, record versions/GPU per run, import Model B's run into the log, Colab notebook `05_tuning_studies.ipynb` | ✅ done; Model A builder merged (PR #5) |
 | 4 (Week 13) | Run the 7 study runs on a Colab GPU, interpret the curves, choose the values on validation, write report section 5 | ✅ done 16 Dec: results in [`tuning_results.md`](tuning_results.md) |
-| 4 (Week 13) | Architecture factor (owner to agree), support the 3-seed final run | open |
+| 4 (Week 13) | 3-seed final run | ✅ done by the Model Architect on Model C (batch 64: 0.610 ± 0.004, [`tuning_results.md`](tuning_results.md) 5.9) |
+| 4 (Week 13) | Architecture factor (owner to agree) | open on 21 Dec |
 | Week 14 | Present the experiments section | |
