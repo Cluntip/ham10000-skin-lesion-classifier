@@ -315,7 +315,7 @@
 
 <!-- ==================== 1. ABSTRACT ==================== -->
 <div class="abstract-box">
-  <p><span class="abs-label">Abstract—</span>Automated dermatoscopic triage of pigmented skin lesions faces two core statistical challenges: extreme 58.3:1 class imbalance and asymmetric clinical error costs where missed melanomas are far costlier than benign biopsies. We present an end-to-end, reproducible 7-class classification pipeline on the HAM10000 dataset (10,015 images across 7,470 lesions) enforcing strict lesion-grouped 70/15/15 splits, shared preprocessing, and validation-only model selection. We benchmark two classical baselines (Logistic Regression, 0.319 macro-F1; 128-unit MLP, 0.391 macro-F1) against three neural architectures with verified hand parameter counts: a scratch 4-block CNN (Model A, 258,247 parameters, 0.262 macro-F1), a frozen ImageNet ResNet-50 (Model B, 263,175 trainable parameters, 0.584 macro-F1), and a partially fine-tuned ResNet-50 unfreezing <code>conv5_block3</code> (Model C, 4,722,695 trainable parameters). Across 39 logged runs, an in-memory <code>uint8</code> cached input pipeline cut Model B Tesla T4 training time 3.1&times; (40.8 to 13.1 min), a manual <code>tf.GradientTape</code> step verified exact gradient flow (loss 0.661004 &rarr; 0.642820), and a 3-seed finalist check selected Model C (<code>batch_64</code>, class-weight power 0.5) at <strong>0.6096 &plusmn; 0.0038</strong> validation macro-F1, <strong>76.52% &plusmn; 0.49%</strong> accuracy, and <strong>61.68% &plusmn; 3.74%</strong> melanoma recall (0.940 macro AUC). Validation error analysis identified benign-to-melanoma false alarms (<code>nv &rarr; mel</code>) and facial sun-damaged look-alikes (<code>akiec</code>/<code>bcc</code>/<code>bkl</code>) as primary failure modes; tuning a clinical melanoma safety threshold (<em>t</em> = 0.20) raised melanoma recall from 61.7% to 85.0% (+23.3 pts) at 4.7 referrals per extra melanoma caught. Finally, we deploy a single-entry-point inference CLI, Gradio triage demo, automated GitHub Actions CI suite, and dynamic-range <code>int8</code> TFLite compression reducing model size 4&times; (96.1 MB &rarr; 24.2 MB) with zero macro-F1 loss. Held-out test evaluation remains strictly locked pending final one-time execution.</p>
+  <p><span class="abs-label">Abstract—</span>Automated dermatoscopic triage of pigmented skin lesions faces two core statistical challenges: extreme 58.3:1 class imbalance and asymmetric clinical error costs where missed melanomas are far costlier than benign biopsies. We present an end-to-end, reproducible 7-class classification pipeline on the HAM10000 dataset (10,015 images across 7,470 lesions) enforcing strict lesion-grouped 70/15/15 splits, shared preprocessing, and validation-only model selection. We benchmark two classical baselines (Logistic Regression, 0.319 macro-F1; 128-unit MLP, 0.391 macro-F1) against three neural architectures with verified hand parameter counts: a scratch 4-block CNN (Model A, 258,247 parameters, 0.262 macro-F1), a frozen ImageNet ResNet-50 (Model B, 263,175 trainable parameters, 0.584 macro-F1), and a partially fine-tuned ResNet-50 unfreezing <code>conv5_block3</code> (Model C, 4,722,695 trainable parameters). Across 39 logged runs, an in-memory <code>uint8</code> cached input pipeline cut Model B Tesla T4 training time 3.1&times; (40.8 to 13.1 min), a classifier head-width architecture study confirmed 128 units (0.5844 macro-F1) over 64 (0.5238) and 256 (0.5461), a manual <code>tf.GradientTape</code> step verified exact gradient flow (loss 0.661004 &rarr; 0.642820), and a 3-seed finalist check selected Model C (<code>batch_64</code>, class-weight power 0.5) at <strong>0.6096 &plusmn; 0.0038</strong> validation macro-F1, <strong>76.52% &plusmn; 0.49%</strong> accuracy, and <strong>61.68% &plusmn; 3.74%</strong> melanoma recall (0.940 macro AUC). Validation error analysis identified benign-to-melanoma false alarms (<code>nv &rarr; mel</code>) and facial sun-damaged look-alikes (<code>akiec</code>/<code>bcc</code>/<code>bkl</code>) as primary failure modes; tuning a clinical melanoma safety threshold (<em>t</em> = 0.20) raised melanoma recall from 61.7% to 85.0% (+23.3 pts) at 4.7 referrals per extra melanoma caught. Finally, we deploy a single-entry-point inference CLI, Gradio triage demo, automated GitHub Actions CI suite, and dynamic-range <code>int8</code> TFLite compression reducing model size 4&times; (96.1 MB &rarr; 24.2 MB) with zero macro-F1 loss. Held-out test evaluation remains strictly locked pending final one-time execution.</p>
   <div class="index-terms"><strong><em>Index Terms—</em></strong>Skin lesion classification, HAM10000, ResNet-50 transfer learning, class imbalance, macro-F1, clinical thresholding, TFLite quantization.</div>
 </div>
 
@@ -368,7 +368,19 @@
   </table>
 </div>
 
-<p><strong>Class Imbalance &amp; EDA-Driven Decisions.</strong> Table II reveals a severe <strong>58.3:1 imbalance</strong> between <code>nv</code> (6,705) and <code>df</code> (115), while malignant/pre-malignant classes account for 19.51% (1,954 images). Critically, validation and test splits contain only 17 <code>df</code> and 21 <code>vasc</code> images, meaning a single flipped prediction alters class recall by 5–6 percentage points. Table III maps every EDA discovery directly to a concrete engineering or modelling decision.</p>
+<p><strong>Class Imbalance &amp; EDA-Driven Decisions.</strong> Table II and Fig. 1 illustrate the severe <strong>58.3:1 imbalance</strong> between <code>nv</code> (6,705) and <code>df</code> (115) alongside real dermatoscopic samples from all seven classes, while malignant/pre-malignant classes account for 19.51% (1,954 images). Critically, validation and test splits contain only 17 <code>df</code> and 21 <code>vasc</code> images, meaning a single flipped prediction alters class recall by 5–6 percentage points. Table III maps every EDA discovery directly to a concrete engineering or modelling decision.</p>
+
+<figure class="span-all">
+  <div class="fig-row" style="align-items: center;">
+    <div class="fig-col" style="flex: 1.35;">
+      <img src="figures/eda_class_distribution.png" alt="HAM10000 class distribution" style="max-height: 2.05in; width: auto;">
+    </div>
+    <div class="fig-col" style="flex: 1;">
+      <img src="figures/eda_sample_grid.png" alt="HAM10000 real sample images per class" style="max-height: 2.05in; width: auto;">
+    </div>
+  </div>
+  <figcaption><strong>Fig. 1.</strong> Real HAM10000 exploratory visuals generated by <code>notebooks/01_eda.ipynb</code>. <em>Left:</em> 58.3:1 class distribution across 10,015 images (red = malignant / pre-malignant). <em>Right:</em> Representative 600&times;450 dermatoscopic lesions from all 7 classes illustrating hair, ruler marks, vignetting, and visual overlap across pigmented categories.</figcaption>
+</figure>
 
 <div class="table-wrap span-all">
   <div class="table-caption">TABLE III. <span>Mapping Exploratory Data Analysis Findings Directly to Modelling and Engineering Decisions</span></div>
@@ -404,7 +416,7 @@
 </ul>
 
 <h3>C. Neural Architectures &amp; Hand Parameter Counts</h3>
-<p>We designed and compared three progressively deeper neural architectures in <code>src/models.py</code> (Fig. 1a for Model A, Fig. 1b for Models B and C, Table IV), verifying every analytical hand parameter count against Keras <code>model.summary()</code> in automated unit tests.</p>
+<p>We designed and compared three progressively deeper neural architectures in <code>src/models.py</code> (Fig. 2a for Model A, Fig. 2b for Models B and C, Table IV), verifying every analytical hand parameter count against Keras <code>model.summary()</code> in automated unit tests.</p>
 
 <figure class="span-all">
   <svg viewBox="0 0 860 122" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-height:1.12in;display:block;margin:0 auto 5px;font-family:'Times New Roman',Georgia,serif;">
@@ -522,7 +534,7 @@
       <tspan font-weight="bold" fill="#a6281c">Model C Trainable:</tspan> 4,722,695 (19.8%, initialized from Model B)
     </text>
   </svg>
-  <figcaption><strong>Fig. 1.</strong> <em>(a)</em> Model A (custom CNN) layer by layer, with the output shape and parameter count of every layer. <em>(b)</em> ResNet-50 transfer-learning architecture shared by Model B (frozen backbone, 263,175 trainable params) and Model C (<code>conv5_block3</code> unfrozen, 4,722,695 trainable params). Embedding RGB&rarr;BGR reversal and ImageNet mean subtraction inside the Keras graph ensures exported inference matches training exactly.</figcaption>
+  <figcaption><strong>Fig. 2.</strong> <em>(a)</em> Model A (custom CNN) layer by layer, with the output shape and parameter count of every layer. <em>(b)</em> ResNet-50 transfer-learning architecture shared by Model B (frozen backbone, 263,175 trainable params) and Model C (<code>conv5_block3</code> unfrozen, 4,722,695 trainable params). Embedding RGB&rarr;BGR reversal and ImageNet mean subtraction inside the Keras graph ensures exported inference matches training exactly.</figcaption>
 </figure>
 
 <p><strong>Model A — Custom Scratch CNN (258,247 params):</strong> Four <code>3&times;3</code> <code>same</code>-padded ReLU convolutions (32, 64, 128, 128 filters) interleaved with three <code>2&times;2</code> max-pooling layers, followed by Global Average Pooling (GAP), Dense(128, ReLU), Dropout(0.3), and Dense(7, Softmax). Using <code>3&times;3</code> kernels captures local pigment borders while GAP replaces a multi-million-parameter Flatten layer, keeping scratch training compact. Exact hand count using <code>(F&middot;F&middot;C<sub>in</sub> + 1)&times;filters</code>: Conv1 <code>(9&times;3+1)&times;32 = 896</code>; Conv2 <code>(9&times;32+1)&times;64 = 18,496</code>; Conv3 <code>(9&times;64+1)&times;128 = 73,856</code>; Conv4 <code>(9&times;128+1)&times;128 = 147,584</code>; Dense128 <code>(128+1)&times;128 = 16,512</code>; Output <code>(128+1)&times;7 = 903</code>; Total = <strong>258,247</strong>.</p>
@@ -556,8 +568,8 @@
 <h3>A. Experimental Setup &amp; Reproducibility</h3>
 <p>All 39 runs (36 neural networks and the 3 baselines) are tracked automatically in <code>experiments/experiment_log.csv</code> with per-run JSON metadata (exact git commit, resolved YAML config, seed, library versions, runtime, and restored-epoch metrics) and PNG learning curves. Training used free Google Colab Tesla T4 GPUs (Python 3.13.18, TensorFlow 2.21.0, Keras 3.12.0, NumPy 2.1.3; early Model A tuning used Colab's Keras 3.15.1 / NumPy 2.4.6, logged per run) plus local CPU/RTX 3050 Ti verification. All tuning and selection used the <strong>validation split exclusively</strong> (1,502 images); early stopping restored the lowest-validation-loss checkpoint for every run.</p>
 
-<h3>B. One-Factor-at-a-Time Studies (Model A) &amp; Architecture Factor (Model B)</h3>
-<p>Starting from the fixed reference (Model A, Adam, LR 0.001, batch size 32, seed 42, class weights &amp; augmentation on), we varied one factor at a time across learning rate, batch size, and optimizer (7 runs, 3.47 T4 hours; Table V, Fig. 2).</p>
+<h3>B. Model A One-Factor-at-a-Time Studies</h3>
+<p>Starting from the fixed reference (Model A, Adam, LR 0.001, batch size 32, seed 42, class weights &amp; augmentation on), we varied one factor at a time across learning rate, batch size, and optimizer (7 runs, 3.47 T4 hours; Table V, Fig. 3).</p>
 
 <div class="table-wrap">
   <div class="table-caption">TABLE V. <span>Model A One-Factor-at-a-Time Hyperparameter Studies (Validation Split, Seed 42, Pre-Cache T4)</span></div>
@@ -586,18 +598,33 @@
       <img src="../experiments/curves/study_optimizer_val_loss.png" alt="Model A Optimizer study">
     </div>
   </div>
-  <figcaption><strong>Fig. 2.</strong> Model A one-factor-at-a-time hyperparameter studies on validation (seed 42). <em>Left:</em> Learning rate 0.01 diverges near ln 7 = 1.946 (macro-F1 0.028), while 0.001 and 0.0001 tie (~0.262–0.263). <em>Right:</em> Adam converges decisively faster than plain SGD or SGD + momentum at LR 0.001.</figcaption>
+  <figcaption><strong>Fig. 3.</strong> Model A one-factor-at-a-time hyperparameter studies on validation (seed 42). <em>Left:</em> Learning rate 0.01 diverges near ln 7 = 1.946 (macro-F1 0.028), while 0.001 and 0.0001 tie (~0.262–0.263). <em>Right:</em> Adam converges decisively faster than plain SGD or SGD + momentum at LR 0.001.</figcaption>
 </figure>
 
 <p>Model A proved fragile from scratch: LR 0.01 diverged (training loss stuck at 1.95 &approx; ln 7, uniform predictions), batch 16 failed to settle because rare-class weights up to 12.4&times; created extreme mini-batch gradient variance, and plain SGD at 0.001 barely moved (0.2% train loss drop in 30 epochs, 56.4 min). Adam clearly won the optimizer study (0.262 vs 0.143), while LR 0.0001 (0.263) and batch 64 (0.269) tied or edged out the reference within seed noise. Crucially, noisy validation loss caused early stopping to restore epoch 7 (F1 0.262) even though validation macro-F1 rose steadily to 0.320 by epoch 12—indicating severe underfitting (training F1 &le; 0.30) and showing that scratch CNNs underperform even our 128-unit MLP baseline (0.391).</p>
 
-<p><strong>Architecture Factor (Model B Head Width).</strong> Holding everything else at Model B's cached reference (seed 42, Tesla T4), we varied the width of the Dense hidden layer: 64 units (131,591 trainable parameters) reached 0.524 validation macro-F1, 128 units (263,175) 0.584, and 256 units (526,343) 0.546, so the 128-unit head was kept for Models B and C. The 128-vs-256 gap is within run-to-run variation (the same 128-unit setup scored 0.557 on a local RTX 3050 Ti), while 64 units was lowest in both comparisons; the 64-unit run was still improving when early stopping restored its epoch-8 weights (0.567 at its last epoch). The 64- and 256-unit runs used Colab's newer TensorFlow 2.22.0 / Keras 3.15.1, recorded per run.</p>
-
-<h3>C. Model C 4-Phase Controlled Sweep &amp; 3-Seed Finalist Selection</h3>
-<p>Because Model C is our winning architecture family, we repeated controlled one-factor-at-a-time tuning directly on Model C (initialized from Model B's cached reference checkpoint, seed 42, Tesla T4) across four sequential phases: (1) fine-tuning LR, (2) class-weight power, (3) Dropout, and (4) batch size (Table VI, Fig. 3). Each phase carried forward the previous validation winner.</p>
+<h3>C. Architecture-Factor Study: Classifier Head Width</h3>
+<p>To evaluate an explicit architectural hyperparameter holding the frozen ResNet-50 backbone, cached pipeline, Adam (10<sup>&minus;3</sup>), batch size 32, Dropout 0.30, and seed 42 fixed, we varied <code>model.head_units</code> &isin; {64, 128, 256} on Model B (Table VI). This cleanly traced the classic bias–variance trade-off: halving the projection to 64 units (131,591 trainable params) underfit the 2,048-D GAP descriptors (val loss 0.8127, macro-F1 0.5238), whereas doubling to 256 units (526,343 trainable params) overfit early at epoch 8 (val loss 0.8054, macro-F1 0.5461; its 71.86% melanoma recall came at the expense of melanoma precision dropping from 0.362 to 0.289). <strong><code>head_128</code></strong> (263,175 trainable params) achieved the lowest validation loss (0.7226), highest accuracy (70.71%), and highest validation macro-F1 (<strong>0.5844</strong>, +0.0606 over 64 and +0.0383 over 256), confirming our 128-unit head design for Model C. These are single-seed runs: the same 128-unit setup scored 0.557 on a local RTX 3050 Ti, so the 128-vs-256 gap is within run-to-run variation, while 64 units was lowest in both comparisons (the 64- and 256-unit runs used Colab's TensorFlow 2.22.0 / Keras 3.15.1, recorded per run).</p>
 
 <div class="table-wrap">
-  <div class="table-caption">TABLE VI. <span>Model C 9-Trial Controlled Sweep on Validation (Seed 42, Tesla T4)</span></div>
+  <div class="table-caption">TABLE VI. <span>Architecture-Factor Study: Model B Head Width (<code>model.head_units</code>, Seed 42, Cached T4)</span></div>
+  <table class="compact">
+    <thead>
+      <tr><th>Head Units</th><th class="num">Trainable</th><th class="num">Ep (Best)</th><th class="num">Val F1</th><th class="num">Val Acc</th><th class="num">Mel Rec</th><th class="num">Val Loss</th><th>Fit</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>head_64</code></td><td class="num">131,591</td><td class="num">13 (8)</td><td class="num">0.5238</td><td class="num">66.98%</td><td class="num">58.68%</td><td class="num">0.8127</td><td>Underfit (9.7m)</td></tr>
+      <tr class="highlight-row"><td><strong><code>head_128</code></strong></td><td class="num">263,175</td><td class="num">19 (14)</td><td class="num"><strong>0.5844</strong></td><td class="num"><strong>70.71%</strong></td><td class="num">67.66%</td><td class="num"><strong>0.7226</strong></td><td><strong>Good fit</strong> (13.1m)</td></tr>
+      <tr><td><code>head_256</code></td><td class="num">526,343</td><td class="num">13 (8)</td><td class="num">0.5461</td><td class="num">65.98%</td><td class="num">71.86%</td><td class="num">0.8054</td><td>Overfit (9.6m)</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h3>D. Model C 4-Phase Controlled Sweep &amp; 3-Seed Finalist Selection</h3>
+<p>Because Model C is our winning architecture family, we repeated controlled one-factor-at-a-time tuning directly on Model C (initialized from Model B's cached reference checkpoint, seed 42, Tesla T4) across four sequential phases: (1) fine-tuning LR, (2) class-weight power, (3) Dropout, and (4) batch size (Table VII, Fig. 4). Each phase carried forward the previous validation winner.</p>
+
+<div class="table-wrap">
+  <div class="table-caption">TABLE VII. <span>Model C 9-Trial Controlled Sweep on Validation (Seed 42, Tesla T4)</span></div>
   <table class="compact">
     <thead>
       <tr><th>Trial (Phase Factor)</th><th class="num">Val F1</th><th class="num">Val Acc</th><th class="num">Mel Rec</th><th class="num">Val Loss</th><th class="num">Best Ep</th><th class="num">Min</th></tr>
@@ -625,16 +652,16 @@
       <img src="figures/model_architect/finalist-seeds.png" alt="Model C 3-seed finalist comparison">
     </div>
   </div>
-  <figcaption><strong>Fig. 3.</strong> <em>Left:</em> Model C 9-trial controlled validation sweep (seed 42). Tempering class weights to power 0.5 yielded the largest single jump (+0.021 macro-F1). <em>Right:</em> Multi-seed stability check (seeds 42, 43, 44): although <code>batch_16</code> edged out <code>batch_64</code> on seed 42, <strong><code>batch_64</code></strong> won across three seeds (<strong>0.6096 &plusmn; 0.0038</strong> vs 0.6060 &plusmn; 0.0160) with 4.2&times; tighter variance and higher melanoma recall (61.68% vs 57.88%).</figcaption>
+  <figcaption><strong>Fig. 4.</strong> <em>Left:</em> Model C 9-trial controlled validation sweep (seed 42). Tempering class weights to power 0.5 yielded the largest single jump (+0.021 macro-F1). <em>Right:</em> Multi-seed stability check (seeds 42, 43, 44): although <code>batch_16</code> edged out <code>batch_64</code> on seed 42, <strong><code>batch_64</code></strong> won across three seeds (<strong>0.6096 &plusmn; 0.0038</strong> vs 0.6060 &plusmn; 0.0160) with 4.2&times; tighter variance and higher melanoma recall (61.68% vs 57.88%).</figcaption>
 </figure>
 
 <p><strong>Three-Seed Finalist Decision.</strong> Both top candidates (<code>batch_16</code> and <code>batch_64</code>) advanced to 3-seed verification (seeds 42, 43, 44, fixed Model B initialization and fixed lesion split; <code>experiments/model_c/finalist_comparison.json</code>). Crucially, the single-seed ranking flipped: <code>batch_16</code> exhibited wide seed variance (0.588–0.617, mean 0.6060 &plusmn; 0.0160, mel recall 57.88% &plusmn; 3.66%), whereas <strong><code>batch_64</code></strong> achieved superior mean macro-F1 (<strong>0.6096 &plusmn; 0.0038</strong>: seed 42 = 0.6137, seed 43 = 0.6063, seed 44 = 0.6087), higher accuracy (<strong>76.52% &plusmn; 0.49%</strong> vs 76.32% &plusmn; 1.40%), higher melanoma recall (<strong>61.68% &plusmn; 3.74%</strong> vs 57.88% &plusmn; 3.66%), and 26% faster epochs (6.8 min vs 9.2 min on seed 42). This validates why single-seed margins &lt; 0.01 must never drive final selection.</p>
 
-<h3>D. Controlled Ablation Studies (5 Ablations)</h3>
-<p>Table VII summarizes five controlled ablations—exceeding the four-ablation requirement—each isolating a single design choice while holding split, seed, and remaining hyperparameters constant.</p>
+<h3>E. Controlled Ablation Studies (5 Ablations)</h3>
+<p>Table VIII summarizes five controlled ablations—exceeding the four-ablation requirement—each isolating a single design choice while holding split, seed, and remaining hyperparameters constant.</p>
 
 <div class="table-wrap span-all">
-  <div class="table-caption">TABLE VII. <span>Summary of Five Controlled Ablation Studies (Validation Split, One Factor Changed Per Study)</span></div>
+  <div class="table-caption">TABLE VIII. <span>Summary of Five Controlled Ablation Studies (Validation Split, One Factor Changed Per Study)</span></div>
   <table class="compact">
     <thead>
       <tr><th>#</th><th>Ablation Question</th><th>Model &amp; Setup</th><th>Comparison (Val Macro-F1 / Acc / Mel Rec)</th><th>Key Conclusion</th></tr>
@@ -649,22 +676,22 @@
   </table>
 </div>
 
-<h3>E. Learning Curves &amp; Overfitting Diagnosis</h3>
-<p>Fig. 4 contrasts training and validation curves for Models B and C. In Model C's reference run, early stopping restored epoch 8 (val loss 0.7276); by epoch 13, training loss kept falling (0.3734 &rarr; 0.2956) while validation loss climbed to 0.8295—clear evidence of late-run overfitting that early stopping successfully halted. Across both Model A and Model C (e.g. seed 44 restoring epoch 1), monitoring validation <em>loss</em> occasionally stops slightly before validation <em>macro-F1</em> peaks (e.g. seed 43 reached 0.6181 at epoch 11 vs restored epoch 6 at 0.6063). Monitoring <code>val_macro_f1</code> directly is noted as a low-cost future improvement.</p>
+<h3>F. Learning Curves &amp; Overfitting Diagnosis</h3>
+<p>Fig. 5 contrasts training and validation curves for Models B and C. In Model C's reference run, early stopping restored epoch 8 (val loss 0.7276); by epoch 13, training loss kept falling (0.3734 &rarr; 0.2956) while validation loss climbed to 0.8295—clear evidence of late-run overfitting that early stopping successfully halted. Across both Model A and Model C (e.g. seed 44 restoring epoch 1), monitoring validation <em>loss</em> occasionally stops slightly before validation <em>macro-F1</em> peaks (e.g. seed 43 reached 0.6181 at epoch 11 vs restored epoch 6 at 0.6063). Monitoring <code>val_macro_f1</code> directly is noted as a low-cost future improvement.</p>
 
 <figure class="span-all">
-  <img src="figures/model_architect/learning-curves.png" alt="Model B and C learning curves" style="max-height: 2.35in; width: auto;">
-  <figcaption><strong>Fig. 4.</strong> Training vs validation loss and macro-F1 learning curves for Model B and Model C on HAM10000 (Tesla T4). Note late-run divergence between falling training loss and rising validation loss after the restored epoch, demonstrating effective early-stopping regularization.</figcaption>
+  <img src="figures/model_architect/learning-curves.png" alt="Model B and C learning curves" style="max-height: 2.05in; width: auto;">
+  <figcaption><strong>Fig. 5.</strong> Training vs validation loss and macro-F1 learning curves for Model B and Model C on HAM10000 (Tesla T4). Note late-run divergence between falling training loss and rising validation loss after the restored epoch, demonstrating effective early-stopping regularization.</figcaption>
 </figure>
 
 <!-- ==================== 6. RESULTS & ERROR ANALYSIS ==================== -->
 <h2>V. Results and Error Analysis</h2>
 
 <h3>A. Full Validation Leaderboard &amp; Per-Class Metrics</h3>
-<p>Table VIII consolidates all baselines and neural models evaluated on the 1,502-image validation split, alongside Fig. 5 (headline metrics and melanoma-vs-rest ROC) and Fig. 6 (row-normalized confusion matrices). Note that two Model C rows are reported for full traceability: the initial full-weight checkpoint evaluated in the side-by-side ROC/confusion-matrix pipeline (<code>validation_m3c.json</code>, macro-F1 0.5743, macro AUC <strong>0.940</strong>), and the final tuned <code>batch_64</code> 3-seed winner (<code>finalist_comparison.json</code>, macro-F1 <strong>0.6096 &plusmn; 0.0038</strong>, accuracy <strong>76.52% &plusmn; 0.49%</strong>).</p>
+<p>Table IX consolidates all baselines and neural models evaluated on the 1,502-image validation split, alongside Fig. 6 (headline metrics and melanoma-vs-rest ROC) and Fig. 7 (row-normalized confusion matrices). Note that two Model C rows are reported for full traceability: the initial full-weight checkpoint evaluated in the side-by-side ROC/confusion-matrix pipeline (<code>validation_m3c.json</code>, macro-F1 0.5743, macro AUC <strong>0.940</strong>), and the final tuned <code>batch_64</code> 3-seed winner (<code>finalist_comparison.json</code>, macro-F1 <strong>0.6096 &plusmn; 0.0038</strong>, accuracy <strong>76.52% &plusmn; 0.49%</strong>).</p>
 
 <div class="table-wrap span-all">
-  <div class="table-caption">TABLE VIII. <span>Complete Validation-Split Leaderboard (n = 1,502 Images, 1,121 Disjoint Lesions)</span></div>
+  <div class="table-caption">TABLE IX. <span>Complete Validation-Split Leaderboard (n = 1,502 Images, 1,121 Disjoint Lesions)</span></div>
   <table class="compact">
     <thead>
       <tr><th>Model</th><th class="num">Macro-F1</th><th class="num">Mel Recall</th><th class="num">Malig. Rec</th><th class="num">Accuracy</th><th class="num">Macro AUC</th><th class="num">Trainable Params</th><th>Notes</th></tr>
@@ -694,19 +721,19 @@
       <img src="figures/val_m3c_roc_mel.png" alt="Melanoma vs rest ROC curves">
     </div>
   </div>
-  <figcaption><strong>Fig. 5.</strong> <em>Left:</em> Validation Macro-F1, Melanoma Recall, Malignant Recall, and Balanced Accuracy across all evaluated models. <em>Right:</em> Melanoma-vs-rest ROC curves on validation (Models B and C reach 0.853 and 0.862 melanoma AUC vs 0.773 for Model A/MLP, 0.653 for LogReg, and 0.500 for Majority).</figcaption>
+  <figcaption><strong>Fig. 6.</strong> <em>Left:</em> Validation Macro-F1, Melanoma Recall, Malignant Recall, and Balanced Accuracy across all evaluated models. <em>Right:</em> Melanoma-vs-rest ROC curves on validation (Models B and C reach 0.853 and 0.862 melanoma AUC vs 0.773 for Model A/MLP, 0.653 for LogReg, and 0.500 for Majority).</figcaption>
 </figure>
 
 <figure class="span-all">
-  <img src="figures/val_m3c_confusion_matrices.png" alt="Normalized confusion matrices" style="max-height: 2.5in; width: auto;">
-  <figcaption><strong>Fig. 6.</strong> Row-normalized validation confusion matrices across all models. Note Model A's collapse toward <code>mel</code>/<code>df</code>, MLP's collapse toward <code>nv</code>, and the strong diagonal structure unlocked by ResNet-50 transfer learning (Models B and C).</figcaption>
+  <img src="figures/val_m3c_confusion_matrices.png" alt="Normalized confusion matrices" style="max-height: 2.2in; width: auto;">
+  <figcaption><strong>Fig. 7.</strong> Row-normalized validation confusion matrices across all models. Note Model A's collapse toward <code>mel</code>/<code>df</code>, MLP's collapse toward <code>nv</code>, and the strong diagonal structure unlocked by ResNet-50 transfer learning (Models B and C).</figcaption>
 </figure>
 
 <h3>B. Held-Out Test Set Results (Strict Single-Run Discipline)</h3>
-<p>In strict compliance with AIE231 test-set discipline, the held-out test split (1,502 images, 1,121 unseen lesions) has <strong>never been accessed</strong> during tuning or model selection (verified by <code>"test_evaluated": false</code> in <code>finalist_comparison.json</code>). Table IX provides the locked schema populated once upon executing the single final evaluation command (<code>python -m src.run_evaluation test --confirm-final</code> with the three verified <code>batch_64</code> checkpoints).</p>
+<p>In strict compliance with AIE231 test-set discipline, the held-out test split (1,502 images, 1,121 unseen lesions) has <strong>never been accessed</strong> during tuning or model selection (verified by <code>"test_evaluated": false</code> in <code>finalist_comparison.json</code>). Table X provides the locked schema populated once upon executing the single final evaluation command (<code>python -m src.run_evaluation test --confirm-final</code> with the three verified <code>batch_64</code> checkpoints).</p>
 
 <div class="table-wrap span-all">
-  <div class="table-caption">TABLE IX. <span>Held-Out Test-Split Results (n = 1,502 Unseen Images — Locked for Single Final Run)</span></div>
+  <div class="table-caption">TABLE X. <span>Held-Out Test-Split Results (n = 1,502 Unseen Images — Locked for Single Final Run)</span></div>
   <table class="compact">
     <thead>
       <tr><th>Model</th><th class="num">Macro-F1</th><th class="num">Mel Recall</th><th class="num">Malig. Recall</th><th class="num">Accuracy</th><th class="num">Macro AUC</th></tr>
@@ -721,14 +748,14 @@
 </div>
 
 <h3>C. Error Analysis (20 Most Confident Mistakes)</h3>
-<p>Our evaluation pipeline (<code>src/evaluate.py</code>) extracts the 20 highest-confidence misclassifications (where silent failure is most dangerous) along with top-3 probabilities and metadata (<code>dx_type</code>, <code>age</code>, <code>localization</code>) and assigns each to one of six structured failure categories (Table X). On the validation preview (confidence 0.91–0.99):</p>
+<p>Our evaluation pipeline (<code>src/evaluate.py</code>) extracts the 20 highest-confidence misclassifications (where silent failure is most dangerous) along with top-3 probabilities and metadata (<code>dx_type</code>, <code>age</code>, <code>localization</code>) and assigns each to one of six structured failure categories (Table XI). On the validation preview (confidence 0.91–0.99):</p>
 <ul>
   <li><strong>Model B (20 worst errors):</strong> 9/20 were look-alike confusions among <code>akiec</code>, <code>bcc</code>, and <code>bkl</code>—7 on the face in patients aged 65–85 where chronic sun damage blurs boundaries; 5/20 were missed melanomas (2 called <code>bkl</code>, 1 each <code>nv</code>, <code>akiec</code>, <code>vasc</code>); 19/20 were histopathologically confirmed, ruling out label noise as the primary driver.</li>
   <li><strong>Model C (20 worst errors):</strong> 6/20 were <code>nv &rarr; bkl</code> (back, scalp, foot, abdomen), 6/20 were facial <code>akiec</code>/<code>bcc</code>/<code>bkl</code> mix-ups (ages 65–85), 3/20 were missed melanomas (2 &rarr; <code>nv</code>, 1 &rarr; <code>bkl</code>), and 2/20 were <code>nv &rarr; mel</code>. Three errors carried non-histology <code>consensus</code> labels (all involving moles), indicating potential label noise.</li>
 </ul>
 
 <div class="table-wrap">
-  <div class="table-caption">TABLE X. <span>Structured Failure Categories for 20 Most Confident Errors</span></div>
+  <div class="table-caption">TABLE XI. <span>Structured Failure Categories for 20 Most Confident Errors</span></div>
   <table class="compact">
     <thead>
       <tr><th>Category</th><th>Validation Preview Observations</th><th class="num">Test Count</th></tr>
@@ -747,23 +774,23 @@
 <h3>D. Most Common Confusion &amp; Two Tested Fixes</h3>
 <p><strong>Most Common Confusion:</strong> Across validation, the single largest error count is <strong><code>nv &rarr; mel</code></strong> (180 benign moles flagged as melanoma in Model B; reduced to 154 in Model C), followed by <code>nv &rarr; bkl</code> (62–87). This false-alarm bias stems directly from full inverse-frequency training weights assigning <code>mel</code> 6&times; higher loss penalty (1.29) than <code>nv</code> (0.21).</p>
 
-<p><strong>Tested Fix 1 — Removing Class Weights (Rejected):</strong> Retraining Model B without class weights on identical hardware/code slashed <code>nv &rarr; mel</code> from <strong>172 &rarr; 20</strong>, confirming the root cause—but proved clinically unacceptable: missed melanomas (<code>mel &rarr; nv</code>) surged 22 &rarr; 78, melanoma recall collapsed 62.3% &rarr; 34.7%, <code>df</code> recall fell to 0.0%, and macro-F1 dropped 0.555 &rarr; 0.517. Tempering weights to power 0.5 (Section IV-C) instead achieved the right training-time compromise.</p>
+<p><strong>Tested Fix 1 — Removing Class Weights (Rejected):</strong> Retraining Model B without class weights on identical hardware/code slashed <code>nv &rarr; mel</code> from <strong>172 &rarr; 20</strong>, confirming the root cause—but proved clinically unacceptable: missed melanomas (<code>mel &rarr; nv</code>) surged 22 &rarr; 78, melanoma recall collapsed 62.3% &rarr; 34.7%, <code>df</code> recall fell to 0.0%, and macro-F1 dropped 0.555 &rarr; 0.517. Tempering weights to power 0.5 (Section IV-D) instead achieved the right training-time compromise.</p>
 
-<p><strong>Tested Fix 2 — Clinical Melanoma Threshold <em>t</em> = 0.20 (Adopted for Triage):</strong> To counter the costliest error (missed melanomas), we predict <code>mel</code> whenever <em>P</em>(<code>mel</code>) &ge; <em>t</em>, selecting <em>t</em> on validation to maximize melanoma recall while bounding macro-F1 drop &le; 0.02 (Fig. 7). On Model C, <strong><em>t</em> = 0.20</strong> raised melanoma recall from <strong>61.7% (103/167) to 85.0% (142/167)</strong> and malignant recall from <strong>70.6% to 85.3%</strong> at a modest macro-F1 cost (0.574 &rarr; 0.560): catching 39 additional melanomas for 183 extra alarms (~<strong>4.7 referrals per extra melanoma</strong>, improving on Model B's 6.0:1 ratio).</p>
+<p><strong>Tested Fix 2 — Clinical Melanoma Threshold <em>t</em> = 0.20 (Adopted for Triage):</strong> To counter the costliest error (missed melanomas), we predict <code>mel</code> whenever <em>P</em>(<code>mel</code>) &ge; <em>t</em>, selecting <em>t</em> on validation to maximize melanoma recall while bounding macro-F1 drop &le; 0.02 (Fig. 8). On Model C, <strong><em>t</em> = 0.20</strong> raised melanoma recall from <strong>61.7% (103/167) to 85.0% (142/167)</strong> and malignant recall from <strong>70.6% to 85.3%</strong> at a modest macro-F1 cost (0.574 &rarr; 0.560): catching 39 additional melanomas for 183 extra alarms (~<strong>4.7 referrals per extra melanoma</strong>, improving on Model B's 6.0:1 ratio).</p>
 
 <figure>
   <img src="figures/val_resnet50_finetune_mel_threshold_sweep.png" alt="Model C Melanoma Threshold Sweep">
-  <figcaption><strong>Fig. 7.</strong> Validation melanoma threshold sweep for Model C. Lowering the decision rule to <em>P</em>(<code>mel</code>) &ge; 0.20 boosts melanoma recall from 61.7% to 85.0% while keeping macro-F1 drop within 0.014.</figcaption>
+  <figcaption><strong>Fig. 8.</strong> Validation melanoma threshold sweep for Model C. Lowering the decision rule to <em>P</em>(<code>mel</code>) &ge; 0.20 boosts melanoma recall from 61.7% to 85.0% while keeping macro-F1 drop within 0.014.</figcaption>
 </figure>
 
 <!-- ==================== 7. DEPLOYMENT ==================== -->
 <h2>VI. Deployment, Compression &amp; CI</h2>
 
 <h3>A. Single-Entry Inference Pipeline &amp; Latency</h3>
-<p>Exporting a trained checkpoint via <code>python -m src.predict --export-weights ...</code> creates two self-contained artefacts: <code>final_model.keras</code> (96.1 MB, embedding ResNet-50 pixel preprocessing inside the graph) and <code>inference_config.json</code> (input dimensions and canonical class order). An automated round-trip check confirms the exported file reproduces validation macro-F1 identically (0.5743). Calling <code>python -m src.predict lesion.jpg</code> invokes the same <code>src.data.load_image</code> function used in training and executes a <code>@tf.function</code>-traced graph with fixed input signature <code>(1, 224, 224, 3)</code>—which sped up single-image T4 latency <strong>12&times;</strong> compared to eager execution (414.8 ms &rarr; 32.8 ms). Table XI reports end-to-end latency (JPEG decode + resize + forward pass, 5 warm-up + 50 timed runs).</p>
+<p>Exporting a trained checkpoint via <code>python -m src.predict --export-weights ...</code> creates two self-contained artefacts: <code>final_model.keras</code> (96.1 MB, embedding ResNet-50 pixel preprocessing inside the graph) and <code>inference_config.json</code> (input dimensions and canonical class order). An automated round-trip check confirms the exported file reproduces validation macro-F1 identically (0.5743). Calling <code>python -m src.predict lesion.jpg</code> invokes the same <code>src.data.load_image</code> function used in training and executes a <code>@tf.function</code>-traced graph with fixed input signature <code>(1, 224, 224, 3)</code>—which sped up single-image T4 latency <strong>12&times;</strong> compared to eager execution (414.8 ms &rarr; 32.8 ms). Table XII reports end-to-end latency (JPEG decode + resize + forward pass, 5 warm-up + 50 timed runs).</p>
 
 <div class="table-wrap">
-  <div class="table-caption">TABLE XI. <span>Measured End-to-End Inference Latency &amp; Disk Footprint</span></div>
+  <div class="table-caption">TABLE XII. <span>Measured End-to-End Inference Latency &amp; Disk Footprint</span></div>
   <table class="compact">
     <thead>
       <tr><th>Model &amp; Hardware</th><th class="num">Mean &plusmn; SD</th><th class="num">Median</th><th class="num">Size</th></tr>
@@ -779,7 +806,7 @@
 </div>
 
 <h3>B. Live Gradio Triage Demo &amp; DermaScope Web Showcase</h3>
-<p><code>app/app.py</code> wraps <code>src.predict.predict_array</code> in a Gradio web interface (with <code>warm_up()</code> on startup) displaying top-3 probabilities, a low-confidence alert below 50%, aggregate malignant probability with a specialist referral banner at &ge;30%, inference latency, and the mandatory non-diagnostic disclaimer. Curated examples explicitly pair a true positive melanoma with a <strong>known high-confidence failure case</strong> (Fig. 8): an <code>akiec</code> lesion misclassified as <code>bcc</code> (99.3%), yet correctly referred because total malignant probability reaches 99.8%. Alongside Gradio, we built the interactive <strong>DermaScope</strong> web showcase allowing visual inspection across all baselines and neural models.</p>
+<p><code>app/app.py</code> wraps <code>src.predict.predict_array</code> in a Gradio web interface (with <code>warm_up()</code> on startup) displaying top-3 probabilities, a low-confidence alert below 50%, aggregate malignant probability with a specialist referral banner at &ge;30%, inference latency, and the mandatory non-diagnostic disclaimer. Curated examples explicitly pair a true positive melanoma with a <strong>known high-confidence failure case</strong> (Fig. 9): an <code>akiec</code> lesion misclassified as <code>bcc</code> (99.3%), yet correctly referred because total malignant probability reaches 99.8%. Alongside Gradio, we built the interactive <strong>DermaScope</strong> web showcase allowing visual inspection across all baselines and neural models.</p>
 
 <figure class="span-all">
   <div class="fig-row">
@@ -790,14 +817,14 @@
       <img src="figures/demo_known_failure_case.jpg" alt="Gradio demo known failure case">
     </div>
   </div>
-  <figcaption><strong>Fig. 8.</strong> Live Gradio triage demo (<code>app/app.py</code>) on unseen validation lesions. <em>Left:</em> Correctly detected melanoma (93.8% confidence, specialist referral triggered). <em>Right:</em> Known failure case (<code>akiec</code> predicted as <code>bcc</code> at 99.3%); displaying aggregate malignant probability (99.8%) preserves the correct clinical referral decision.</figcaption>
+  <figcaption><strong>Fig. 9.</strong> Live Gradio triage demo (<code>app/app.py</code>) on unseen validation lesions. <em>Left:</em> Correctly detected melanoma (93.8% confidence, specialist referral triggered). <em>Right:</em> Known failure case (<code>akiec</code> predicted as <code>bcc</code> at 99.3%); displaying aggregate malignant probability (99.8%) preserves the correct clinical referral decision.</figcaption>
 </figure>
 
 <h3>C. Bonus Work: TFLite Model Compression &amp; GitHub Actions CI</h3>
-<p><strong>4&times; Model Compression with Zero F1 Drop (<code>src/compress.py</code>):</strong> Converting Model C via <code>TFLiteConverter.from_keras_model</code> and validating all 1,502 validation images (Table XII) shrinks disk size from <strong>96.1 MB to 24.2 MB</strong> under dynamic-range <code>int8</code> weight quantization while maintaining identical validation macro-F1 (<strong>0.574</strong>). Float32/float16 TFLite versions also trim CPU latency ~6% (86.6 ms vs 92.7 ms), while our <code>TFLiteModel</code> wrapper explicitly guards against NaN outputs observed with manual <code>tf.function</code> conversion in TF 2.21.</p>
+<p><strong>4&times; Model Compression with Zero F1 Drop (<code>src/compress.py</code>):</strong> Converting Model C via <code>TFLiteConverter.from_keras_model</code> and validating all 1,502 validation images (Table XIII) shrinks disk size from <strong>96.1 MB to 24.2 MB</strong> under dynamic-range <code>int8</code> weight quantization while maintaining identical validation macro-F1 (<strong>0.574</strong>). Float32/float16 TFLite versions also trim CPU latency ~6% (86.6 ms vs 92.7 ms), while our <code>TFLiteModel</code> wrapper explicitly guards against NaN outputs observed with manual <code>tf.function</code> conversion in TF 2.21.</p>
 
 <div class="table-wrap">
-  <div class="table-caption">TABLE XII. <span>TFLite Compression Results on Validation (Model C, Ryzen 7 CPU)</span></div>
+  <div class="table-caption">TABLE XIII. <span>TFLite Compression Results on Validation (Model C, Ryzen 7 CPU)</span></div>
   <table class="compact">
     <thead>
       <tr><th>Format</th><th class="num">Size</th><th class="num">Val F1</th><th class="num">Match Keras</th><th class="num">CPU Latency</th></tr>
@@ -821,7 +848,7 @@
   <p>This system is an <strong>academic course project for AIE231</strong> and is <strong>not a certified medical device</strong>. Its outputs must never be used to diagnose, treat, or replace evaluation by a licensed dermatologist.</p>
 </div>
 
-<p><strong>Key Limitations &amp; Ethical Risks.</strong> (1) <em>Domain &amp; Demographic Shift:</em> HAM10000 originates from clinical dermatoscopes in two predominantly lighter-skin populations (Austria and Australia); performance on consumer smartphone photos, different optics, or darker Fitzpatrick skin tones (V–VI) is unvalidated and poses a serious equity risk if deployed clinically. (2) <em>Uncalibrated Probabilities:</em> Softmax scores are not clinically calibrated probabilities, and our 0.30 demo referral cutoff is an engineering illustration rather than a clinically validated operating point. (3) <em>Early-Stopping Criterion:</em> Early stopping monitors <code>val_loss</code>, as the project specification requires; on a few runs it stopped slightly before the validation macro-F1 peak (Section IV-E).</p>
+<p><strong>Key Limitations &amp; Ethical Risks.</strong> (1) <em>Domain &amp; Demographic Shift:</em> HAM10000 originates from clinical dermatoscopes in two predominantly lighter-skin populations (Austria and Australia); performance on consumer smartphone photos, different optics, or darker Fitzpatrick skin tones (V–VI) is unvalidated and poses a serious equity risk if deployed clinically. (2) <em>Uncalibrated Probabilities:</em> Softmax scores are not clinically calibrated probabilities, and our 0.30 demo referral cutoff is an engineering illustration rather than a clinically validated operating point. (3) <em>Scope Constraints:</em> Early stopping monitors <code>val_loss</code>, as the project specification requires (occasionally restoring a slightly earlier epoch before the macro-F1 peak; Section IV-F), and tiny rare-class holdouts (17 <code>df</code>, 21 <code>vasc</code>) introduce high per-class variance.</p>
 
 <p><strong>Future Work.</strong> High-impact next steps include: (a) switching early stopping to monitor <code>val_macro_f1</code> with patience 8; (b) post-hoc temperature scaling for calibrated probabilities; (c) multimodal fusion combining image embeddings with patient <code>age</code>, <code>sex</code>, and anatomical <code>localization</code> to disambiguate facial <code>akiec</code>/<code>bcc</code>/<code>bkl</code>; and (d) external generalization testing on ISIC 2019/2020 and diverse skin-tone cohorts (e.g. Fitzpatrick17k).</p>
 
@@ -832,20 +859,20 @@
 
 <!-- ==================== 9. TEAM CONTRIBUTIONS ==================== -->
 <h2>VIII. Team Contributions</h2>
-<p>Every team member owned one dedicated work package (with Roles 1 and 3 merged per the 5-member specification), committed from their own GitHub account via peer-reviewed pull requests, and trained and analyzed neural experiments (Table XIII).</p>
+<p>Every team member owned one dedicated work package (with Roles 1 and 3 merged per the 5-member specification), committed from their own GitHub account via peer-reviewed pull requests, and trained and analyzed neural experiments (Table XIV).</p>
 
 <div class="table-wrap span-all">
-  <div class="table-caption">TABLE XIII. <span>Team Contributions Matrix (All Five Members — Work Packages, Owned Files, and Experiments Run)</span></div>
+  <div class="table-caption">TABLE XIV. <span>Team Contributions Matrix (All Five Members — Work Packages, Owned Files, and Experiments Run)</span></div>
   <table class="compact">
     <thead>
       <tr><th style="width:12%">Member</th><th style="width:20%">Role &amp; Work Package</th><th style="width:32%">Primary Code &amp; Documentation Files</th><th style="width:36%">Experiments &amp; Technical Contributions</th></tr>
     </thead>
     <tbody>
       <tr><td><strong>Ammar</strong></td><td>Tech Lead + Baseline &amp; Analysis Engineer (Merged Roles 1 &amp; 3)</td><td><code>configs/</code>, <code>src/config.py</code>, <code>src/baselines.py</code>, <code>src/models.py</code> (baselines + Model A), <code>notebooks/01_eda.ipynb</code>, <code>tests/test_baselines.py</code>, PR reviews</td><td>Full EDA &amp; findings&rarr;decisions; Majority, LogReg (0.319) &amp; MLP (0.391) baselines; Model A hand counts (258,247); repo integration &amp; final results synthesis.</td></tr>
-      <tr><td><strong>Ghada</strong></td><td>Data Engineer (Role 2)</td><td><code>src/data.py</code>, <code>data/download.py</code>, <code>data/README.md</code>, <code>src/train.py</code> (in-graph aug), <code>tests/test_data.py</code>, <code>report/data_engineering_results.md</code></td><td>Lesion-grouped 70/15/15 split &amp; SHA-256 leakage audit; cached <code>uint8</code> pipeline (3.1&times; T4 speedup); 9 logged Model A timing, class-weight &amp; augmentation ablations.</td></tr>
-      <tr><td><strong>Marwan</strong></td><td>Model Architect (Role 4)</td><td><code>src/models.py</code> (Models B &amp; C), <code>src/gradient_step.py</code>, <code>configs/resnet50_*.yaml</code>, <code>tests/test_resnet50*.py</code>, <code>report/model_architect_handoff.md</code></td><td>Models B &amp; C hand parameter counts (23.85M / 263k / 4.72M); manual <code>tf.GradientTape</code> step (0.6610&rarr;0.6428); 16 logged ResNet-50 runs: B ablation, 9-trial C sweep &amp; 3-seed finalist check.</td></tr>
-      <tr><td><strong>Amr</strong></td><td>Experimentation Engineer (Role 5)</td><td><code>src/experiments.py</code>, <code>src/curves.py</code>, <code>src/tracking.py</code>, <code>notebooks/05_tuning_studies.ipynb</code>, <code>tests/test_experiments.py</code>, <code>report/tuning_results.md</code></td><td>Automated experiment tracker &amp; learning-curve plotting; 7 logged Model A LR/batch/optimizer studies (3.47h T4); Model B head-width architecture study (2 T4 runs); baselines added to the experiment log; CPU bottleneck profiling &amp; early-stopping diagnosis.</td></tr>
-      <tr><td><strong>Youssef</strong></td><td>Evaluation &amp; Deployment Engineer (Role 6)</td><td><code>src/evaluate.py</code>, <code>src/run_evaluation.py</code>, <code>src/predict.py</code>, <code>src/compress.py</code>, <code>app/app.py</code>, <code>.github/workflows/tests.yml</code>, <code>report/draft_section6/7_*.md</code></td><td>Unified validation/test evaluation &amp; ROC/CM plots; 20-error analysis; Model B class-weight ablation (2 runs); <em>t</em>=0.20 melanoma threshold; 12&times; <code>tf.function</code> latency speedup; Gradio demo; 4&times; TFLite int8 compression &amp; CI.</td></tr>
+      <tr><td><strong>Ghada</strong></td><td>Data Engineer (Role 2)</td><td><code>src/data.py</code>, <code>data/download.py</code>, <code>data/README.md</code>, <code>src/train.py</code> (in-graph aug), <code>tests/test_data.py</code>, <code>docs/data_engineering_results.md</code></td><td>Lesion-grouped 70/15/15 split &amp; SHA-256 leakage audit; cached <code>uint8</code> pipeline (3.1&times; T4 speedup); 9 logged Model A timing, class-weight &amp; augmentation ablations.</td></tr>
+      <tr><td><strong>Marwan</strong></td><td>Model Architect (Role 4)</td><td><code>src/models.py</code> (Models B &amp; C), <code>src/gradient_step.py</code>, <code>configs/resnet50_*.yaml</code>, <code>tests/test_resnet50*.py</code>, <code>docs/model_architect_handoff.md</code></td><td>Models B &amp; C hand parameter counts (23.85M / 263k / 4.72M); manual <code>tf.GradientTape</code> step (0.6610&rarr;0.6428); 16 logged ResNet-50 runs: B ablation, 9-trial C sweep &amp; 3-seed finalist check.</td></tr>
+      <tr><td><strong>Amr</strong></td><td>Experimentation Engineer (Role 5)</td><td><code>src/experiments.py</code>, <code>src/curves.py</code>, <code>src/tracking.py</code>, <code>notebooks/05_tuning_studies.ipynb</code>, <code>tests/test_experiments.py</code>, <code>docs/tuning_results.md</code></td><td>Automated experiment tracker &amp; learning-curve plotting; 7 logged Model A LR/batch/optimizer studies (3.47h T4) + 2 Model B head-width architecture runs (64/256 units); CPU bottleneck profiling; baselines added to the experiment log.</td></tr>
+      <tr><td><strong>Youssef</strong></td><td>Evaluation &amp; Deployment Engineer (Role 6)</td><td><code>src/evaluate.py</code>, <code>src/run_evaluation.py</code>, <code>src/predict.py</code>, <code>src/compress.py</code>, <code>app/app.py</code>, <code>.github/workflows/tests.yml</code>, <code>docs/draft_section6/7_*.md</code></td><td>Unified validation/test evaluation &amp; ROC/CM plots; 20-error analysis; Model B class-weight ablation (2 runs); <em>t</em>=0.20 melanoma threshold; 12&times; <code>tf.function</code> latency speedup; Gradio demo; 4&times; TFLite int8 compression &amp; CI.</td></tr>
     </tbody>
   </table>
 </div>

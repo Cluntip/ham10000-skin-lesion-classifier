@@ -796,7 +796,7 @@ def compare_models(eval_root: str | Path, split: str = "val", names: Sequence[st
 
 
 #: Categories for the hand-filled ``failure_category`` column of
-#: ``worst_errors.csv`` (see report/evaluation_and_deployment_plan.md, section 4).
+#: ``worst_errors.csv`` (see docs/evaluation_and_deployment_plan.md, section 4).
 FAILURE_CATEGORIES: tuple[str, ...] = (
     "look_alike",       # visually similar classes, e.g. mel vs nv
     "image_quality",    # hair, ruler, ink, vignetting, blur, lighting

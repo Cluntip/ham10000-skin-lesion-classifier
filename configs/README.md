@@ -21,5 +21,5 @@ Naming convention: `<study>_<value>.yaml`, e.g. `lr_1e-3.yaml`, `bs_64.yaml`, `o
 
 Training C requires the cached-reference B weights passed as
 model.frozen_weights. Evaluation and export use the complete C checkpoint.
-The [Model Architect handoff](../report/model_architect_handoff.md) identifies
+The [Model Architect handoff](../docs/model_architect_handoff.md) identifies
 the initialization run and summarizes the seed checks.

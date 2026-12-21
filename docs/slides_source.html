@@ -460,74 +460,55 @@
   </div>
   <h1 class="title">HAM10000: 10,015 Images, 7,470 Lesions, 58.3:1 Imbalance</h1>
   <div class="body">
-    <div class="grid-2-wide-left">
-      <!-- SVG Bar Chart of Class Distribution -->
-      <div class="card" style="display:flex; flex-direction:column; justify-content:space-between;">
+    <div style="display:grid; grid-template-columns: 1.18fr 0.86fr 1.12fr; gap:0.2in; flex:1; min-height:0;">
+      <!-- Real EDA Class Distribution + Key Stats -->
+      <div class="card" style="display:flex; flex-direction:column; justify-content:space-between; padding:0.14in 0.16in;">
         <div>
-          <div class="card-label">Verified Class Distribution (Red = Malignant / Pre-Malignant)</div>
-          <svg viewBox="0 0 600 285" xmlns="http://www.w3.org/2000/svg" style="width:100%; height:auto; margin-top:8px;">
-            <!-- Horizontal bars -->
-            <!-- nv 6705 -->
-            <text x="54" y="28" text-anchor="end" font-size="13" font-weight="bold" fill="#F4F1EA">nv</text>
-            <rect x="64" y="12" width="400" height="24" rx="4" fill="#2AB3A6"/>
-            <text x="472" y="29" font-size="12" font-weight="bold" fill="#4CD4C7">6,705 (67.0%)</text>
-            <!-- mel 1113 -->
-            <text x="54" y="66" text-anchor="end" font-size="13" font-weight="bold" fill="#F4F1EA">mel</text>
-            <rect x="64" y="50" width="70" height="24" rx="4" fill="#E85D4A"/>
-            <text x="142" y="67" font-size="12" font-weight="bold" fill="#F58D7E">1,113 (11.1%) &bull; Malignant</text>
-            <!-- bkl 1099 -->
-            <text x="54" y="104" text-anchor="end" font-size="13" font-weight="bold" fill="#F4F1EA">bkl</text>
-            <rect x="64" y="88" width="69" height="24" rx="4" fill="#4A7C9B"/>
-            <text x="141" y="105" font-size="12" fill="#C9D2E0">1,099 (11.0%)</text>
-            <!-- bcc 514 -->
-            <text x="54" y="142" text-anchor="end" font-size="13" font-weight="bold" fill="#F4F1EA">bcc</text>
-            <rect x="64" y="126" width="32" height="24" rx="4" fill="#E85D4A"/>
-            <text x="104" y="143" font-size="12" font-weight="bold" fill="#F58D7E">514 (5.1%) &bull; Malignant</text>
-            <!-- akiec 327 -->
-            <text x="54" y="180" text-anchor="end" font-size="13" font-weight="bold" fill="#F4F1EA">akiec</text>
-            <rect x="64" y="164" width="21" height="24" rx="4" fill="#E85D4A"/>
-            <text x="93" y="181" font-size="12" font-weight="bold" fill="#F58D7E">327 (3.3%) &bull; Pre-Malignant</text>
-            <!-- vasc 142 -->
-            <text x="54" y="218" text-anchor="end" font-size="13" font-weight="bold" fill="#F4F1EA">vasc</text>
-            <rect x="64" y="202" width="10" height="24" rx="3" fill="#4A7C9B"/>
-            <text x="82" y="219" font-size="12" fill="#C9D2E0">142 (1.4%) &bull; 21 in val/test</text>
-            <!-- df 115 -->
-            <text x="54" y="256" text-anchor="end" font-size="13" font-weight="bold" fill="#F4F1EA">df</text>
-            <rect x="64" y="240" width="8" height="24" rx="3" fill="#4A7C9B"/>
-            <text x="80" y="257" font-size="12" fill="#C9D2E0">115 (1.1%) &bull; 17 in val/test (58.3:1 ratio)</text>
-          </svg>
+          <div class="card-label">Real Class Distribution (notebooks/01_eda.ipynb)</div>
+          <div class="img-box" style="padding:5px; margin-top:4px; height:2.75in;">
+            <img src="figures/eda_class_distribution.png" alt="HAM10000 class distribution" style="max-height:2.55in; width:auto;">
+          </div>
         </div>
-        <div class="grid-3" style="margin-top:8px;">
-          <div style="background:rgba(255,255,255,0.04); padding:8px 10px; border-radius:8px;">
-            <div style="font-size:8.5pt; color:#9BA5B8;">Uniform Resolution</div>
-            <div style="font-size:13pt; font-weight:700;">600 &times; 450 RGB</div>
+        <div class="grid-3" style="gap:0.1in; margin-top:8px;">
+          <div style="background:rgba(255,255,255,0.05); padding:8px 9px; border-radius:8px;">
+            <div style="font-size:8pt; color:#9BA5B8;">Resolution</div>
+            <div style="font-size:11.5pt; font-weight:700;">600&times;450</div>
           </div>
-          <div style="background:rgba(255,255,255,0.04); padding:8px 10px; border-radius:8px;">
-            <div style="font-size:8.5pt; color:#9BA5B8;">Missing Required IDs</div>
-            <div style="font-size:13pt; font-weight:700; color:var(--teal);">0 / 10,015</div>
+          <div style="background:rgba(255,255,255,0.05); padding:8px 9px; border-radius:8px;">
+            <div style="font-size:8pt; color:#9BA5B8;">Missing IDs</div>
+            <div style="font-size:11.5pt; font-weight:700; color:var(--teal);">0 / 10,015</div>
           </div>
-          <div style="background:rgba(255,255,255,0.04); padding:8px 10px; border-radius:8px;">
-            <div style="font-size:8.5pt; color:#9BA5B8;">Max Views / Lesion</div>
-            <div style="font-size:13pt; font-weight:700; color:var(--amber);">6 images</div>
+          <div style="background:rgba(255,255,255,0.05); padding:8px 9px; border-radius:8px;">
+            <div style="font-size:8pt; color:#9BA5B8;">Max Views</div>
+            <div style="font-size:11.5pt; font-weight:700; color:var(--amber);">6 / lesion</div>
           </div>
+        </div>
+        <div style="font-size:8.6pt; color:#B4BAC7; margin-top:6px; line-height:1.35;">
+          <strong>19.5%</strong> malignant / pre-malignant (<code>mel</code>, <code>bcc</code>, <code>akiec</code>) &bull; Only <strong>17 <code>df</code></strong> &amp; <strong>21 <code>vasc</code></strong> in val/test.
         </div>
       </div>
 
+      <!-- Real Sample Grid -->
+      <div class="img-box" style="padding:6px; height:100%;">
+        <img src="figures/eda_sample_grid.png" alt="Real HAM10000 lesion samples per class" style="max-height:4.45in; width:auto;">
+        <div class="img-cap" style="font-size:8pt;">Real dermatoscopic samples across all 7 classes</div>
+      </div>
+
       <!-- Findings -> Decisions -->
-      <div class="card" style="display:flex; flex-direction:column; gap:10px;">
-        <div class="card-label">EDA Findings &rarr; Concrete Modelling Decisions</div>
-        <ul class="clean" style="font-size:10.3pt; gap:10px;">
-          <li class="coral"><strong>58.3:1 Imbalance:</strong> Primary metric = <strong>Macro-F1</strong>; apply inverse-frequency class weights (<code>nv</code> 0.21 to <code>df</code> 12.37) and ablate weight power <code>1.0 / 0.5 / 0.0</code>.</li>
-          <li><strong>Multi-View Lesions (7,470 unique):</strong> Strict <strong>lesion-grouped 70/15/15 split</strong> (seed 42) so zero lesions leak across train/val/test.</li>
-          <li><strong>Optional Metadata Gaps</strong> (57 age NaN, 57 unknown sex, 234 unknown site): Keep all 10,015 images (RGB inputs); retain <code>dx_type</code> &amp; <code>localization</code> for error-analysis auditing.</li>
-          <li><strong>Visual Artifacts &amp; Look-Alikes:</strong> Hair, rulers, vignetting &rarr; shared 224 px loader, train-only flip/&plusmn;9&deg; rotation, and <strong>ImageNet ResNet-50 transfer learning</strong>.</li>
-          <li><strong>Tiny Rare-Class Holdouts</strong> (17 <code>df</code>, 21 <code>vasc</code>): Report final candidate as <strong>3-seed mean &plusmn; SD</strong>.</li>
+      <div class="card" style="display:flex; flex-direction:column; gap:8px; padding:0.14in 0.17in;">
+        <div class="card-label">EDA Findings &rarr; Modelling Decisions</div>
+        <ul class="clean" style="font-size:9.7pt; gap:8px;">
+          <li class="coral"><strong>58.3:1 Imbalance:</strong> Primary metric = <strong>Macro-F1</strong>; train-only inverse weights (<code>nv</code> 0.21 to <code>df</code> 12.37) &amp; ablate power <code>1.0 / 0.5 / 0.0</code>.</li>
+          <li><strong>Multi-View Lesions (7,470 unique):</strong> Strict <strong>lesion-grouped 70/15/15 split</strong> (seed 42) — zero lesion leakage.</li>
+          <li><strong>Metadata Gaps</strong> (57 age, 57 sex, 234 site): Keep all 10,015 RGB images; use <code>dx_type</code> &amp; <code>localization</code> for error auditing.</li>
+          <li><strong>Visual Artifacts &amp; Look-Alikes:</strong> Hair, rulers, vignetting &rarr; shared 224 px loader, flip/&plusmn;9&deg; rotation &amp; <strong>ResNet-50 transfer</strong>.</li>
+          <li><strong>Tiny Rare Holdouts</strong> (17 <code>df</code>, 21 <code>vasc</code>): Verify finalist across <strong>3 seeds (mean &plusmn; SD)</strong>.</li>
         </ul>
       </div>
     </div>
   </div>
   <div class="slide-foot">
-    <span>Tschandl et al. (2018), Scientific Data &bull; CC BY-NC 4.0</span>
+    <span>Tschandl et al. (2018), Scientific Data &bull; CC BY-NC 4.0 &bull; Executed in notebooks/01_eda.ipynb</span>
     <span>Slide 3 / 12</span>
   </div>
 </section>
@@ -759,7 +740,7 @@
     <div class="kicker">06 &bull; Systematic Tuning &amp; Bottleneck Diagnostics</div>
     <span class="speaker-pill"><span class="speaker-dot teal"></span>Amr &bull; 5:15–6:15</span>
   </div>
-  <h1 class="title">One-Factor Studies: LR, Batch Size, Optimizer &amp; Head Width</h1>
+  <h1 class="title">Model A One-Factor Studies: LR, Batch Size &amp; Optimizer</h1>
   <div class="body">
     <div class="grid-2-wide-right">
       <div style="display:flex; flex-direction:column; gap:12px;">
@@ -782,12 +763,11 @@
         </div>
 
         <div class="card coral-border" style="padding:12px 16px;">
-          <div class="card-label coral">4 Critical Diagnostic Findings</div>
+          <div class="card-label coral">3 Critical Diagnostic Findings</div>
           <ul class="clean" style="font-size:9.6pt; gap:6px;">
             <li class="coral"><strong>Early-Stopping Mismatch:</strong> Noisy <code>val_loss</code> restored epoch 7 (0.262) while <code>val_macro_f1</code> rose to <strong>0.320</strong> by epoch 12.</li>
             <li><strong>CPU Bottleneck Identified:</strong> ~113 s/ep regardless of batch size &rarr; triggered Ghada's 3.1&times; cached pipeline fix!</li>
             <li><strong>Optimizer Winner:</strong> Adam decisively beat SGD at LR 1e-3; carried forward to Model C.</li>
-            <li><strong>Architecture Factor (Model B Head Width):</strong> 64 / <strong>128</strong> / 256 units &rarr; 0.524 / <strong>0.584</strong> / 0.546 Val F1; 128 kept for Models B &amp; C.</li>
           </ul>
         </div>
       </div>
@@ -829,28 +809,43 @@
       </div>
     </div>
 
-    <div class="grid-2" style="flex:0.85;">
-      <div class="card teal-border">
+    <div style="display:grid; grid-template-columns: 1.04fr 1.04fr 1.18fr; gap:0.18in; flex:0.88;">
+      <div class="card teal-border" style="padding:0.14in 0.16in;">
         <div class="card-label">Selected Finalist: Model C <code>batch_64</code> (3 Seeds)</div>
-        <table class="deck" style="margin-top:4px; font-size:9.6pt;">
+        <table class="deck" style="margin-top:4px; font-size:8.8pt;">
           <thead>
-            <tr><th>Candidate</th><th class="num">Val Macro-F1</th><th class="num">Val Acc</th><th class="num">Mel Recall</th></tr>
+            <tr><th style="padding:5px 6px;">Candidate</th><th class="num" style="padding:5px 6px;">Val F1</th><th class="num" style="padding:5px 6px;">Mel Rec</th></tr>
           </thead>
           <tbody>
-            <tr><td><code>batch_16</code></td><td class="num">0.6060 &plusmn; 0.0160</td><td class="num">76.32% &plusmn; 1.40%</td><td class="num">57.88% &plusmn; 3.66%</td></tr>
-            <tr class="win"><td><strong><code>batch_64</code></strong></td><td class="num"><strong>0.6096 &plusmn; 0.0038</strong></td><td class="num"><strong>76.52% &plusmn; 0.49%</strong></td><td class="num"><strong>61.68% &plusmn; 3.74%</strong></td></tr>
+            <tr><td style="padding:5px 6px;"><code>batch_16</code></td><td class="num" style="padding:5px 6px;">0.6060 &plusmn; .016</td><td class="num" style="padding:5px 6px;">57.9%</td></tr>
+            <tr class="win"><td style="padding:5px 6px;"><strong><code>batch_64</code></strong></td><td class="num" style="padding:5px 6px;"><strong>0.6096 &plusmn; .004</strong></td><td class="num" style="padding:5px 6px;"><strong>61.7%</strong></td></tr>
+          </tbody>
+        </table>
+        <div style="font-size:8.3pt; color:#545E70; margin-top:6px;">Acc: <strong>76.52% &plusmn; 0.49%</strong> &bull; 4.2&times; tighter SD &amp; 26% faster epochs.</div>
+      </div>
+
+      <div class="card coral-border" style="padding:0.14in 0.16in;">
+        <div class="card-label coral">Architecture Factor: <code>head_units</code> (Model B)</div>
+        <table class="deck" style="margin-top:4px; font-size:8.8pt;">
+          <thead>
+            <tr><th style="padding:4px 6px;">Units</th><th class="num" style="padding:4px 6px;">Params</th><th class="num" style="padding:4px 6px;">Val F1</th><th class="num" style="padding:4px 6px;">Fit</th></tr>
+          </thead>
+          <tbody>
+            <tr><td style="padding:4px 6px;"><code>64</code></td><td class="num" style="padding:4px 6px;">132k</td><td class="num" style="padding:4px 6px;">0.5238</td><td class="num" style="padding:4px 6px;">Underfit</td></tr>
+            <tr class="win"><td style="padding:4px 6px;"><strong><code>128</code></strong></td><td class="num" style="padding:4px 6px;">263k</td><td class="num" style="padding:4px 6px;"><strong>0.5844</strong></td><td class="num" style="padding:4px 6px;"><strong>Winner</strong></td></tr>
+            <tr><td style="padding:4px 6px;"><code>256</code></td><td class="num" style="padding:4px 6px;">526k</td><td class="num" style="padding:4px 6px;">0.5461</td><td class="num" style="padding:4px 6px;">Overfit</td></tr>
           </tbody>
         </table>
       </div>
 
-      <div class="card">
-        <div class="card-label">5 Controlled Ablations Completed (&ge; 4 Required)</div>
-        <ul class="clean" style="font-size:9.6pt; gap:5px; margin-top:4px;">
-          <li><strong>Class Weights (Model B):</strong> On 0.5844 vs Off 0.5268 (mel recall 67.7% &rarr; 38.3%).</li>
-          <li><strong>Weight Power (Model C):</strong> <code>p=0.5</code> (<strong>0.611</strong>) beats <code>p=1.0</code> (0.590) &amp; <code>p=0.0</code> (0.605).</li>
-          <li><strong>Dropout (Model C):</strong> <code>0.30</code> (<strong>0.611</strong>) beats <code>0.15</code> (0.610) &amp; <code>0.45</code> (0.598).</li>
-          <li><strong>Frozen vs Fine-Tuned:</strong> Model B 0.584 &rarr; Model C <strong>0.610 &plusmn; 0.004</strong> (+0.025 F1).</li>
-          <li><strong>Augmentation (Model A):</strong> +7.4 pts accuracy &amp; higher ep-5 F1 peak.</li>
+      <div class="card" style="padding:0.14in 0.16in;">
+        <div class="card-label">5 Controlled Ablations (&ge; 4 Required)</div>
+        <ul class="clean" style="font-size:8.8pt; gap:4px; margin-top:3px;">
+          <li><strong>Weights (B):</strong> On 0.584 vs Off 0.527 (mel 67.7%&rarr;38.3%).</li>
+          <li><strong>Power (C):</strong> <code>p=0.5</code> (<strong>0.611</strong>) &gt; <code>1.0</code> (0.590) &amp; <code>0.0</code> (0.605).</li>
+          <li><strong>Dropout (C):</strong> <code>0.30</code> (<strong>0.611</strong>) &gt; <code>0.15</code> (0.610) &amp; <code>0.45</code> (0.598).</li>
+          <li><strong>Frozen &rarr; Fine-Tune:</strong> B 0.584 &rarr; C <strong>0.610</strong> (+0.025 F1).</li>
+          <li><strong>Augmentation (A):</strong> +7.4 pts acc &amp; higher ep-5 F1.</li>
         </ul>
       </div>
     </div>
@@ -1091,7 +1086,7 @@
       <div class="card" style="padding:10px 12px;">
         <div style="font-weight:700; font-size:10.5pt; color:#141820;">Amr</div>
         <div style="font-size:8.2pt; color:var(--teal-dark); font-weight:700;">Experimentation Eng.</div>
-        <div style="font-size:8.2pt; color:#545E70; margin-top:4px;">Tracker/curves, 7 Model A studies, profiling</div>
+        <div style="font-size:8.2pt; color:#545E70; margin-top:4px;">Tracker/curves, 7 Model A + 2 head-width runs</div>
       </div>
       <div class="card" style="padding:10px 12px;">
         <div style="font-weight:700; font-size:10.5pt; color:#141820;">Youssef</div>

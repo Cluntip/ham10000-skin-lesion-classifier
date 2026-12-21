@@ -37,4 +37,4 @@ A Model C .weights.h5 is a complete checkpoint. Use its resolved architecture
 configuration with src.evaluate or src.predict --export-weights. The B
 checkpoint is used for the initial fine-tuning step. The named C finalist
 configurations and seed-specific artifacts are described in the
-[Model Architect handoff](../report/model_architect_handoff.md).
+[Model Architect handoff](../docs/model_architect_handoff.md).
