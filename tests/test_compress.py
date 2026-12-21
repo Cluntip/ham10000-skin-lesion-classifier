@@ -3,7 +3,9 @@
 import numpy as np
 import pytest
 
-from src import compress
+pytest.importorskip("tensorflow")
+
+from src import compress  # noqa: E402  (needs TensorFlow)
 
 
 def test_agreement():

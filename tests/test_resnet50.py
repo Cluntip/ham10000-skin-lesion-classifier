@@ -1,9 +1,10 @@
 """Verify Model B and its experiment settings without downloading data or weights."""
 
-import keras
 import numpy as np
 import pytest
-import tensorflow as tf
+
+keras = pytest.importorskip("keras")
+tf = pytest.importorskip("tensorflow")
 
 from src.config import load_config
 from src.gradient_step import gradient_tape_step

@@ -1,9 +1,10 @@
 """Verify the checkpoint handoff and Model C's trainable layers."""
 
-import keras
 import numpy as np
 import pytest
-import tensorflow as tf
+
+keras = pytest.importorskip("keras")
+tf = pytest.importorskip("tensorflow")
 
 from src.config import load_config
 from src.models import build_model, build_resnet50_frozen, load_model_from_weights

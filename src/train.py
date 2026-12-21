@@ -115,9 +115,11 @@ class EpochTimer(keras.callbacks.Callback):
     """Record wall time for each training epoch, including validation."""
 
     def on_epoch_begin(self, epoch, logs=None):
+        """Start the clock for this epoch."""
         self.started = perf_counter()
 
     def on_epoch_end(self, epoch, logs=None):
+        """Add the epoch's duration to the logs as ``epoch_seconds``."""
         logs["epoch_seconds"] = perf_counter() - self.started
 
 
@@ -145,6 +147,7 @@ def train(config: dict) -> tuple[keras.Model, keras.callbacks.History]:
     optimizer = build_optimizer(train_cfg)
 
     def compile_model(target):
+        """Compile ``target`` with the configured optimizer, cross-entropy and macro-F1."""
         target.compile(
             optimizer=optimizer,
             loss="categorical_crossentropy",
