@@ -1,0 +1,10 @@
+extends: resnet50_finetune.yaml
+
+experiment:
+  name: resnet50_finetune_batch_64
+
+data:
+  class_weight_power: 0.5
+
+train:
+  batch_size: 64

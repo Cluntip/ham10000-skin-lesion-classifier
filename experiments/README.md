@@ -98,3 +98,16 @@ python -m src.experiments import --history experiments/model_b/reference/history
     --config experiments/model_b/reference/resolved_config.yaml \
     --author Marwan --params-total 23850887 --params-trainable 263175
 ```
+
+## Model Architect run bundles
+
+The [shared experiment table](experiment_log.csv) indexes the tracked Model C
+runs. Each run JSON stores the resolved settings, history and per-class
+validation metrics. Its matching PNG shows the loss and macro-F1 curves.
+The [Model Architect handoff](../report/model_architect_handoff.md) explains the
+selection and links the plotted comparisons.
+
+The local handoff archive has one row per B and C ZIP in validation_summary.csv.
+The raw ZIPs contain large checkpoint files. Share them with the evaluation
+owner through the agreed artifact handoff and commit the lightweight records
+and figures to the relevant branch.
