@@ -1,7 +1,7 @@
 {
   "run_id": "20261218-210022_resnet50_finetune_batch_16_s42",
   "date": "2026-12-18T21:00:22",
-  "author": "Marwan280",
+  "author": "Marwan",
   "study": "",
   "studies": [],
   "factor": "train.batch_size",
