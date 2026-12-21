@@ -89,7 +89,7 @@ It shows:
 
 The example images include a correctly classified melanoma and a **known failure case**: the final model's most confident mistake from the error analysis (section 6). The demo can therefore show where the model fails as well as where it works.
 
-*Figure 7.1: the demo on two validation images, which the model did not see in training (`report/figures/demo_melanoma_correct.jpg`, `report/figures/demo_known_failure_case.jpg`).*
+*Figure 7.1: the demo on two validation images, which the model did not see in training (`docs/figures/demo_melanoma_correct.jpg`, `docs/figures/demo_known_failure_case.jpg`).*
 - **Left:** a melanoma, correctly predicted as `mel` (93.8%) and referred to a specialist.
 - **Right:** the known failure case, an `akiec` predicted as `bcc` with 99.3% confidence. The class is wrong, but the total malignant probability is 99.8%, so the referral decision is still right. That is why the demo shows the malignant probability next to the class.
 - Provisional: these screenshots show Model B. Model C is now the best validation model; the screenshots are replaced with the final model's once it is frozen.
@@ -102,7 +102,7 @@ The example images include a correctly classified melanoma and a **known failure
 
 ## 7.6 A smaller model (measured on validation)
 
-`python -m src.compress` converts the exported model to TensorFlow Lite, scores each version on the validation split with the same preprocessing as training (`src.data.load_image`) and times it on the CPU (laptop Ryzen 7 4800H, 50 runs, image reading included). Model C, 19 Dec, `report/results/compression_m3c.json`:
+`python -m src.compress` converts the exported model to TensorFlow Lite, scores each version on the validation split with the same preprocessing as training (`src.data.load_image`) and times it on the CPU (laptop Ryzen 7 4800H, 50 runs, image reading included). Model C, 19 Dec, `docs/results/compression_m3c.json`:
 
 | Version | Size on disk | Macro-F1 (val) | Same predicted class as Keras | CPU time per image |
 |---|---:|---:|---:|---:|

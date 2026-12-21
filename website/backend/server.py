@@ -352,15 +352,15 @@ def get_metrics() -> dict[str, Any]:
     def _read_json(path: Path) -> Any:
         return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
 
-    val_m3c = _read_json(REPO_ROOT / "report" / "results" / "validation_m3c.json")
-    compression = _read_json(REPO_ROOT / "report" / "results" / "compression_final.json") or _read_json(
-        REPO_ROOT / "report" / "results" / "compression_m3c.json"
+    val_m3c = _read_json(REPO_ROOT / "docs" / "results" / "validation_m3c.json")
+    compression = _read_json(REPO_ROOT / "docs" / "results" / "compression_final.json") or _read_json(
+        REPO_ROOT / "docs" / "results" / "compression_m3c.json"
     )
     finalists = _read_json(REPO_ROOT / "experiments" / "model_c" / "finalist_comparison.json")
 
     test_seeds_path = REPO_ROOT / "experiments" / "eval" / "final_test_seeds.csv"
     if not test_seeds_path.is_file():
-        test_seeds_path = REPO_ROOT / "report" / "results" / "final_test_seeds.csv"
+        test_seeds_path = REPO_ROOT / "docs" / "results" / "final_test_seeds.csv"
 
     return {
         "validation": val_m3c,

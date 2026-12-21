@@ -82,8 +82,10 @@ ham10000-skin-lesion-classifier/
 │   └── predict.py       inference on a raw image
 ├── experiments/         experiment log (CSV) and saved curves
 ├── models/              final saved model and preprocessing objects
-├── app/                 demo application
-├── report/              report PDF and slides
+├── app/                 Gradio demo application
+├── website/             isolated React + GSAP + FastAPI multi-model web app
+├── docs/                IEEE technical report PDF, drafts, figures, and results JSONs
+├── report/              presentation slides and demo video
 └── tests/               unit tests
 ```
 
