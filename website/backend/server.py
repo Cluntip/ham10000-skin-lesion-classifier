@@ -99,7 +99,7 @@ MODEL_CATALOG = {
 }
 
 # Simulated-mode outputs for the two bundled lesion samples. The model_b rows are
-# the real Model B outputs shown by the Gradio demo (report Fig. 8: mel 93.8 %,
+# the real Model B outputs shown by the Gradio demo (report Fig. 9: mel 93.8 %,
 # akiec -> bcc 99.3 %). The model_a and model_c rows are illustrative only.
 KNOWN_SAMPLE_PROBS: dict[str, dict[str, list[float]]] = {
     "melanoma_sample": {
