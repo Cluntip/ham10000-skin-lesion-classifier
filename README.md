@@ -171,6 +171,13 @@ pytest                                                     # unit tests
 | Final model: Model C (`batch_64`, argmax) | | | | 23,850,887 | mean ± std over 3 seeds |
 | Final model: Model C (`batch_64`, mel threshold) | | | | 23,850,887 | mean ± std over 3 seeds |
 
+### External generalization bonus
+
+The saved classifiers were evaluated on a fixed cohort of 210 BCN20000
+images from a separate institution. See the
+[external generalization report](docs/external_generalization.md) for the
+protocol, measured results, and reproduction commands.
+
 ## 8. Team workflow
 
 1. Never push directly to `main`. Create a branch for each task: `git checkout -b <name>/<topic>` (e.g. `ghada/lesion-split`).

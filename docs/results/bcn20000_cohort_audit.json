@@ -1,0 +1,26 @@
+{
+  "source": "https://api.isic-archive.com/collections/249/metadata/",
+  "metadata_sha256": "9ab7c4334df26eeeda8ee0ae5a296b75d9674f1a489f91cc3dce45fbb8b613d3",
+  "manifest_sha256": "91940f7880145ff5ad2d742eef100300b8d7dcf1bab5aec19dc080d3ca08066b",
+  "ham10000_checked_image_ids": 10015,
+  "overlapping_image_ids": 0,
+  "labels": {
+    "akiec": 30,
+    "bcc": 30,
+    "bkl": 30,
+    "df": 30,
+    "mel": 30,
+    "nv": 30,
+    "vasc": 30
+  },
+  "eligible_lesions": {
+    "akiec": 222,
+    "bcc": 886,
+    "bkl": 326,
+    "df": 42,
+    "mel": 695,
+    "nv": 1119,
+    "vasc": 38
+  },
+  "sampling_seed": 42
+}
