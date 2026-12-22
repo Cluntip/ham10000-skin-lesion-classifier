@@ -34,6 +34,12 @@ IDs and mapped labels.
 
 ## Reproduce
 
+Open the [executed notebook](../notebooks/external_generalization_bcn20000.ipynb)
+to inspect the audit, evaluation command and saved outputs. Its default
+mode reads the verified original results. Run the notebook with
+RUN_INFERENCE enabled and the four saved weights available to reproduce the
+evaluation.
+
 Install the pinned requirements. Place the selected Model B reference weights
 and the three Batch 64 Model C weights in experiments/checkpoints/. Verify the
 Model C files against the [selection record](../experiments/model_c/finalist_comparison.json).
@@ -65,6 +71,12 @@ CC BY-NC. Dataset descriptor: Hernández-Pérez et al., *Scientific Data*
 | Model C, seed 44 | 36.67% | 0.3584 | 43.33% |
 | Model C, mean ± sample SD | 37.62% ± 0.95 pp | 0.3630 ± 0.0082 | 50.00% ± 6.67 pp |
 
+![Screenshot of the executed notebook showing the verified external cohort and measured results](figures/bcn20000_external_notebook_output.png)
+
+*The screenshot shows the executed notebook output loaded from the original
+evaluator's saved metrics. The results were recorded with TensorFlow 2.21 on
+CPU.*
+
 ![Model B and Model C external scores](figures/bcn20000_external_comparison.png)
 
 On the same 210 images, Model C's mean macro-F1 was 0.0052 lower
@@ -77,7 +89,37 @@ the overlap check.
 
 ## Interpretation
 
-This is an equal-class, histopathology-confirmed cohort. Its accuracy measures
-performance in that cohort. The original HAM10000 split has a different class
-distribution. The results support an academic comparison of the classifiers
-under source shift rather than a clinical performance claim.
+### How much performance transfers?
+
+A constant classifier achieves 14.29% accuracy on this balanced seven-class
+cohort. Both models exceed that reference, with 36.19% accuracy for B and
+37.62% for C. C correctly classified 15 of the 30 melanoma images on average
+across its three seeds. The scores show some predictive ability on external
+images, with a substantial drop in performance.
+
+| Classifier | HAM10000 validation balanced accuracy | BCN20000 balanced accuracy |
+| --- | ---: | ---: |
+| Model B | 67.74% | 36.19% |
+| Model C, mean over the same three seeds | 61.49% | 37.62% |
+
+Balanced accuracy averages recall over classes. It equals ordinary accuracy
+on the external cohort, where every class has 30 images. Using this measure
+on both datasets makes the observed drop visible even after giving the
+classes equal weight. The gap still combines changes in source, case mix
+and the criteria used to select this cohort.
+
+### Where did Model C struggle?
+
+Model C's lowest external recall was 8.89% for dermatofibroma (df).
+Across the three sets of predictions on the same 30 df images, C classified
+8 of 90 correctly and most often predicted nv (27) or bkl (26).
+Melanoma recall was 50.00% on average, while nevus recall was 62.22%.
+These class-level results explain why the mean macro-F1 stayed low even
+with C's small accuracy gain over B.
+
+The images come from a different institution and the cohort contains only
+histopathology-confirmed cases. The score differences are compatible with
+transfer difficulty and changes in case mix. This comparison does not
+isolate the effects of acquisition, population or label definitions.
+The benchmark is evidence about the sampled images and is not a clinical
+validation study.
